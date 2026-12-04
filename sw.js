@@ -1,6 +1,6 @@
 // OT Site Survey offline cache. Bump VERSION when you upload a new index.html.
-const VERSION = 'ot-survey-v1';
-const CORE = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
+const VERSION = 'ot-survey-v2';
+const CORE = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './form.pdf'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

@@ -73,6 +73,13 @@ h2{font-size:24px;margin:22px 0 6px;display:flex;justify-content:space-between;a
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--plate);color:var(--plink);padding:10px 16px;border-radius:6px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1}
 .note{font-size:14px;color:var(--mut);margin-top:24px}
+.tr{position:sticky;top:var(--tb,52px);z-index:3;background:#000;margin:0 calc(-1*max(4vw,14px)) 12px;border-bottom:3px solid var(--y)}
+.tr .vw{height:42vh;overflow:auto;-webkit-overflow-scrolling:touch}.tr img{display:block;width:calc(100% * var(--z,1));max-width:none}
+.tr .ctl{display:flex;gap:6px;padding:6px;background:var(--plate);flex-wrap:wrap}.tr .ctl button{min-height:40px;padding:4px 12px;border-radius:5px;border:1px solid #555;background:#26292c;color:#fff;font-weight:600}
+.tr .ctl span{color:#fff;align-self:center;font-size:14px;flex:1;min-width:80px}
+body.trm .modal{align-items:flex-end}body.trm .box{max-height:56vh}
+.dev .num{font-family:"Barlow Condensed",sans-serif;background:var(--y);color:#111;border-radius:3px;padding:0 6px;margin-right:6px}
+a.lnk{color:inherit;font-weight:600}
 .dev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 14px;border:1px solid var(--line);border-left:6px solid var(--y);border-radius:6px;background:var(--panel);cursor:pointer;text-align:left;width:100%;min-height:44px}
 .conn{border:1px solid var(--line);border-radius:6px;padding:10px;display:grid;gap:8px}.conn .f{padding:0;background:none}
 .dev b{font-weight:600;overflow-wrap:anywhere}.dev small{color:var(--mut);grid-column:1}.dev .n{grid-row:1/3;grid-column:2;align-self:center;font-size:14px;color:var(--mut);white-space:nowrap}
@@ -84,6 +91,7 @@ h2{font-size:24px;margin:22px 0 6px;display:flex;justify-content:space-between;a
 <div class="toast" id="toast"></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="gal" accept="image/*" multiple hidden>
+<input type="file" id="scan" accept="image/*" multiple hidden>
 <input type="file" id="imp" accept=".zip,application/zip" hidden>
 
 <script>/*!
@@ -112,7 +120,7 @@ const CAB_F=[['name','Cabinet / panel ID'],['loc','Location / room'],['lock','Ph
 const DEV_F=[['type','Device type','sel',['','PLC','HMI','Switch','Router','Firewall','Remote I/O','Drive / VFD','Safety controller','Gateway / converter','Industrial PC','Power supply / UPS','Other']],['name','Name / tag'],['make','Make / model'],['fw','Firmware / version'],['ip','IP address'],['vlan','VLAN / network'],['serial','Serial number'],['asset','Asset tag'],['dnotes','Notes','area']];
 const devLabel=d=>d.name||d.type||'Unnamed device';
 const CON_F=[['to','Connected to','list'],['port','Local port / interface'],['rport','Remote port'],['medium','Cable / medium','sel',['','Copper (RJ45)','Fibre','Serial RS-485','Serial RS-232','Fieldbus cable','Wireless','Hardwired I/O','Other']],['proto','Protocol','sel',['','PROFINET','EtherNet/IP','Modbus TCP','Modbus RTU','PROFIBUS','S7comm','OPC UA','OPC DA','DNP3','IEC 61850','IEC 104','BACnet','HART','CC-Link','EtherCAT','SNMP','HTTP/HTTPS','SSH','RDP','VNC','Proprietary','Unknown','Other']],['func','Function','sel',['','Control / I/O','HMI / SCADA','Engineering / programming','Remote access','Historian / data','Safety','Monitoring','Network uplink','Time sync','Other']],['cnotes','Notes']];
-let db,items=[],view={t:'home'},q='',urls=[],dl=null;
+let db,items=[],view={t:'home'},q='',urls=[],dl=null,tr=null,trZ=1,pend=null;
 
 /* ---------- IndexedDB ---------- */
 const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('ot-survey',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('items',{keyPath:'id'});d.createObjectStore('photos',{keyPath:'id'}).createIndex('cab','cab')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
@@ -132,7 +140,7 @@ async function create(type,parent,extra={}){const i={id:uid(),type,parent,create
 async function remove(id){for(const c of kids(id))await remove(c.id);const i=get(id);if(i?.type==='cabinet'){for(const p of await photosOf(id))await del('photos',p.id)}await del('items',id);items=items.filter(x=>x.id!==id)}
 
 /* ---------- rendering ---------- */
-function go(v){view=v;q='';render();scrollTo(0,0)}
+function go(v){if(v.id!==view.id){tr=null;trZ=1}view=v;q='';render();scrollTo(0,0)}
 function crumbs(){const c=[];let i=view.id&&get(view.id);while(i){c.unshift(i);i=get(i.parent)}
   $('#crumbs').innerHTML='<span class="tag">OT SURVEY</span><a data-go="home">Surveys</a>'+c.map(x=>`<span class="sep">/</span><a data-go="${x.id}">${esc(label(x))}</a>`).join('')}
 function formHTML(fields,obj){return '<form class="f" onsubmit="return false">'+fields.map(([k,l,t,opts])=>{const v=obj[k]??'';
@@ -147,7 +155,7 @@ function render(){urls.forEach(URL.revokeObjectURL);urls=[];crumbs();const a=$('
     ${ss.length?`<div class="list">${ss.map(s=>{const zs=kids(s.id);const cn=zs.reduce((n,z)=>n+kids(z.id).length,0);
       return `<div class="plate" tabindex="0" data-go="${s.id}"><b>${esc(label(s))}</b><small>${esc([s.client,s.date].filter(Boolean).join(' · '))}</small><span class="n">${zs.length} zones<br>${cn} cabinets</span></div>`}).join('')}</div>`
     :`<div class="empty">No surveys yet. Start one for the site you're walking down, then add zones and cabinets as you go.</div>`}
-    <p class="note" id="store"></p>`;
+    <p class="note">No phone on site? <a class="lnk" href="form.pdf" target="_blank" rel="noopener">Print the blank paper form</a> (2 pages per cabinet), then use Scan paper form back at your desk.</p><p class="note" id="store"></p>`;
     b.innerHTML=`<button class="btn pri" data-act="newSurvey">+ New survey</button><button class="btn" data-act="import">Import backup</button>`;
     storeNote();return}
   const it=get(view.id);if(!it){go({t:'home'});return}
@@ -169,25 +177,33 @@ function render(){urls.forEach(URL.revokeObjectURL);urls=[];crumbs();const a=$('
     :`<div class="empty">No cabinets in this zone yet.</div>`}
     <h2>Zone details</h2>${formHTML(ZONE_F,it)}
     <h2>&nbsp;</h2><button class="btn dan" data-act="delete">Delete zone</button>`;
-    b.innerHTML=`<button class="btn pri" data-act="newCab">+ Add cabinet</button>`;
+    b.innerHTML=`<button class="btn pri" data-act="newCab">+ Add cabinet</button><button class="btn" data-act="formCab">+ From paper form</button>`;
     bindForm(it);cs.forEach(async c=>{const n=(await photosOf(c.id)).length;const e=document.querySelector(`[data-pc="${c.id}"]`);if(e)e.textContent=n+' photos'});return}
   if(it.type==='cabinet'){
-    a.innerHTML=`<h1>${esc(label(it))}</h1><p class="sub">${esc(label(get(it.parent)||{}))} ${sevBadge(it.sev)}</p>
+    a.innerHTML=`<div id="trp"></div><h1>${esc(label(it))}</h1><p class="sub">${esc(label(get(it.parent)||{}))} ${sevBadge(it.sev)}</p>
     <h2>Photos <small class="sub" id="pcount"></small></h2><div class="photos" id="photos"></div>
     <h2>Devices <small class="sub">${(it.devices||[]).length}</small></h2><div class="list" id="devs"></div><button class="btn" data-act="newDev">+ Add device</button>
     <h2>Cabinet record</h2>${formHTML(CAB_F,it)}
     <h2>&nbsp;</h2><div class="row"><button class="btn" data-act="move">Move to another zone</button><button class="btn dan" data-act="delete">Delete cabinet</button></div>`;
-    b.innerHTML=`<button class="btn pri" data-act="cam">Take photo</button><button class="btn" data-act="gal">From library</button><button class="btn" data-act="nextCab">+ Next cabinet</button>`;
-    bindForm(it);drawDevs(it);drawPhotos(it.id)}
+    b.innerHTML=`<button class="btn pri" data-act="cam">Take photo</button><button class="btn" data-act="gal">From library</button><button class="btn" data-act="scan">Scan paper form</button><button class="btn" data-act="nextCab">+ Next cabinet</button>`;
+    bindForm(it);drawDevs(it);drawPhotos(it.id);drawTr(it.id)}
 }
+async function drawTr(cab){const el=$('#trp');if(!el)return;document.body.classList.toggle('trm',!!tr);
+  const fs=(await photosOf(cab)).filter(p=>p.form);
+  if(!tr){el.innerHTML=fs.length?`<button class="btn" data-act="trOpen" style="margin-bottom:10px">Show paper form while typing (${fs.length} page${fs.length>1?'s':''})</button>`:'';return}
+  const i=Math.max(0,fs.findIndex(p=>p.id===tr));const p=fs[i];if(!p){tr=null;drawTr(cab);return}
+  const u=URL.createObjectURL(p.blob);urls.push(u);
+  document.documentElement.style.setProperty('--tb',$('.top').offsetHeight+'px');
+  el.innerHTML=`<div class="tr" style="--z:${trZ}"><div class="ctl"><span>Form page ${i+1} of ${fs.length}</span><button data-act="trZo">−</button><button data-act="trZi">+</button>${fs.length>1?'<button data-act="trNx">Next page</button>':''}<button data-act="trX">Hide</button></div><div class="vw"><img src="${u}" alt="Scanned paper form"></div></div>`;
+  el._fs=fs.map(x=>x.id)}
 async function drawPhotos(cab){const ps=await photosOf(cab);const el=$('#photos');if(!el)return;
   $('#pcount').textContent=ps.length;
-  el.innerHTML=ps.length?ps.map((p,n)=>{const u=URL.createObjectURL(p.blob);urls.push(u);return `<button class="ph" data-ph="${p.id}"><img src="${u}" alt="Photo ${n+1}"><span>${esc([devName(p),p.caption].filter(Boolean).join(' – ')||('#'+(n+1)))}</span></button>`}).join('')
+  el.innerHTML=ps.length?ps.map((p,n)=>{const u=URL.createObjectURL(p.blob);urls.push(u);return `<button class="ph" data-ph="${p.id}"><img src="${u}" alt="Photo ${n+1}"><span>${esc([p.form?'Paper form':'',devName(p),p.caption].filter(Boolean).join(' – ')||('#'+(n+1)))}</span></button>`}).join('')
     :'<div class="empty" style="grid-column:1/-1">No photos yet. Tap Take photo.</div>'}
 let photoDevs={};
 const devName=p=>{const c=get(p.cab);const d=p.dev&&(c?.devices||[]).find(x=>x.id===p.dev);return d?devLabel(d):''};
 function drawDevs(c){const el=$('#devs');if(!el)return;const ds=c.devices||[];
-  el.innerHTML=ds.length?ds.map(d=>`<button class="dev" data-dev="${esc(d.id)}"><b>${esc(devLabel(d))}</b><small>${esc([d.type&&d.name?d.type:'',d.make,d.ip,d.fw&&('FW '+d.fw),(d.conns||[]).length&&((d.conns.length)+' connections')].filter(Boolean).join(' · '))||'Tap to fill in'}</small><span class="n" data-dc="${esc(d.id)}"></span></button>`).join(''):'<div class="empty">No devices recorded. Add each PLC, switch, HMI etc. in this cabinet.</div>';
+  el.innerHTML=ds.length?ds.map(d=>`<button class="dev" data-dev="${esc(d.id)}"><b><span class="num">${ds.indexOf(d)+1}</span>${esc(devLabel(d))}</b><small>${esc([d.type&&d.name?d.type:'',d.make,d.ip,d.fw&&('FW '+d.fw),(d.conns||[]).length&&((d.conns.length)+' connections')].filter(Boolean).join(' · '))||'Tap to fill in'}</small><span class="n" data-dc="${esc(d.id)}"></span></button>`).join(''):'<div class="empty">No devices recorded. Add each PLC, switch, HMI etc. in this cabinet.</div>';
   photosOf(c.id).then(ps=>ds.forEach(d=>{const e=document.querySelector(`[data-dc="${d.id}"]`);const n=ps.filter(p=>p.dev===d.id).length;if(e)e.textContent=n?n+' photos':''}))}
 function allDevs(c){const z=get(c.parent),sv=z&&get(z.parent);if(!sv)return[];const out=[];kids(sv.id).forEach(zz=>kids(zz.id).forEach(cc=>(cc.devices||[]).forEach(d=>out.push(label(cc)+' / '+devLabel(d)))));return out}
 function devBox(c,id){const d=(c.devices||[]).find(x=>x.id===id);if(!d)return;
@@ -211,11 +227,14 @@ async function storeNote(){const e=$('#store');if(!e||!navigator.storage?.estima
   e.textContent=`Using ${(s.usage/1048576).toFixed(1)} MB on this device${p?' · storage marked persistent':' · browser may clear storage if space runs low, so export regularly'}.`}catch{}}
 
 /* ---------- photos ---------- */
-async function shrink(file){try{const bm=await createImageBitmap(file);const m=2200,k=Math.min(1,m/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+async function shrink(file,m=2200){try{const bm=await createImageBitmap(file);k=Math.min(1,m/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
   return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.85))}catch{return file}}
-async function addPhotos(files){const it=get(view.id);if(!it||it.type!=='cabinet')return;let n=0;
-  for(const f of files){const blob=await shrink(f);await put('photos',{id:uid(),cab:it.id,blob,caption:'',ts:Date.now()+n++});}
-  toast(n+' photo'+(n>1?'s':'')+' saved');drawPhotos(it.id)}
+async function addPhotos(files,form=false){const it=get(view.id);if(!it||it.type!=='cabinet')return;let n=0,first=null;
+  for(const f of files){const blob=await shrink(f,form?3200:2200);const id=uid();first=first||id;await put('photos',{id,cab:it.id,blob,caption:'',form,ts:Date.now()+n++});}
+  toast(n+(form?' form page':' photo')+(n>1?'s':'')+' saved');drawPhotos(it.id);if(form&&first){tr=first;drawTr(it.id)}}
+$('#scan').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  if(pend){const c=await create('cabinet',pend);pend=null;go({t:'x',id:c.id})}
+  await addPhotos(fs,true)});
 $('#cam').addEventListener('change',e=>{addPhotos([...e.target.files]);e.target.value=''});
 $('#gal').addEventListener('change',e=>{addPhotos([...e.target.files]);e.target.value=''});
 
@@ -244,7 +263,7 @@ async function exportZip(s){if(!window.JSZip){toast('ZIP library did not load, c
   const hdr=['Zone','Zone function',...CAB_F.map(f=>f[1]),...DEV_F.map(f=>'Device: '+f[1]),'Photos','Photo files'];
   const sub=[s,...items.filter(i=>{let p=i;while(p&&p.id!==s.id)p=get(p.parent);return p&&i.id!==s.id})];
   for(const z of kids(s.id))for(const c of kids(z.id)){const ps=await photosOf(c.id);const dir=`${root}/${safe(label(z))}/${safe(label(c))}`;const names=[];
-    ps.forEach((p,n)=>{const dn=devName(p),f=`${dir}/${safe(label(c))}_${String(n+1).padStart(2,'0')}${dn?'_'+safe(dn).slice(0,30):''}${p.caption?'_'+safe(p.caption).slice(0,40):''}.jpg`;zip.file(f,p.blob);names.push([f.slice(root.length+1),p.dev||'']);pm.push({id:p.id,cab:p.cab,dev:p.dev||'',caption:p.caption,ts:p.ts,path:f})});
+    ps.forEach((p,n)=>{const dn=(p.form?'paper-form':'')||devName(p),f=`${dir}/${safe(label(c))}_${String(n+1).padStart(2,'0')}${dn?'_'+safe(dn).slice(0,30):''}${p.caption?'_'+safe(p.caption).slice(0,40):''}.jpg`;zip.file(f,p.blob);names.push([f.slice(root.length+1),p.dev||'']);pm.push({id:p.id,cab:p.cab,dev:p.dev||'',form:!!p.form,caption:p.caption,ts:p.ts,path:f})});
     const ds=(c.devices&&c.devices.length)?c.devices:[null];
     for(const d of ds){const mine=names.filter(([,dv])=>d?dv===d.id:true);rows.push([label(z),z.purpose,...CAB_F.map(([k])=>c[k]),...DEV_F.map(([k])=>d?d[k]:''),mine.length,mine.map(x=>x[0]).join(' | ')])}
     if(c.devices&&c.devices.length){const loose=names.filter(([,dv])=>!dv);if(loose.length)rows.push([label(z),z.purpose,...CAB_F.map(([k])=>c[k]),...DEV_F.map(([k])=>k==='name'?'(whole cabinet photos)':''),loose.length,loose.map(x=>x[0]).join(' | ')])}}
@@ -261,7 +280,7 @@ async function exportZip(s){if(!window.JSZip){toast('ZIP library did not load, c
 async function importZip(file){try{const zip=await JSZip.loadAsync(file);const bj=Object.keys(zip.files).find(n=>n.endsWith('backup.json'));if(!bj)throw new Error('No backup.json in this ZIP');
   const data=JSON.parse(await zip.file(bj).async('string'));if(data.app!=='ot-survey')throw new Error('Not an OT Survey backup');
   for(const i of data.items)await save(i);let n=0;
-  for(const p of data.photos){const f=zip.file(p.path);if(!f)continue;const blob=new Blob([await f.async('arraybuffer')],{type:'image/jpeg'});await put('photos',{id:p.id,cab:p.cab,dev:p.dev||'',caption:p.caption,ts:p.ts,blob});n++}
+  for(const p of data.photos){const f=zip.file(p.path);if(!f)continue;const blob=new Blob([await f.async('arraybuffer')],{type:'image/jpeg'});await put('photos',{id:p.id,cab:p.cab,dev:p.dev||'',form:!!p.form,caption:p.caption,ts:p.ts,blob});n++}
   toast(`Imported ${data.items.length} records, ${n} photos`);render()}catch(e){toast('Import failed: '+e.message)}}
 $('#imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importZip(f)});
 
@@ -276,7 +295,14 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
     case 'newCab':{const c=await create('cabinet',it.id);go({t:'x',id:c.id});setTimeout(()=>document.querySelector('[data-k=name]')?.focus(),50);break}
     case 'nextCab':{const c=await create('cabinet',it.parent);go({t:'x',id:c.id});setTimeout(()=>document.querySelector('[data-k=name]')?.focus(),50);break}
     case 'newDev':{const d={id:uid()};it.devices=[...(it.devices||[]),d];await save(it);drawDevs(it);devBox(it,d.id);break}
+    case 'scan':pend=null;$('#scan').click();break;
+    case 'formCab':pend=it.id;$('#scan').click();break;
     case 'cam':$('#cam').click();break;
+    case 'trOpen':{const fs=(await photosOf(it.id)).filter(p=>p.form);tr=fs[0]?.id||null;drawTr(it.id);break}
+    case 'trX':tr=null;drawTr(it.id);break;
+    case 'trZi':trZ=Math.min(4,trZ+0.5);$('.tr')?.style.setProperty('--z',trZ);break;
+    case 'trZo':trZ=Math.max(1,trZ-0.5);$('.tr')?.style.setProperty('--z',trZ);break;
+    case 'trNx':{const ids=$('#trp')._fs||[];tr=ids[(ids.indexOf(tr)+1)%ids.length];drawTr(it.id);break}
     case 'gal':$('#gal').click();break;
     case 'import':$('#imp').click();break;
     case 'export':exportZip(it);break;
