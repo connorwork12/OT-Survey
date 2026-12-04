@@ -78,6 +78,9 @@ h2{font-size:24px;margin:22px 0 6px;display:flex;justify-content:space-between;a
 .tr .ctl{display:flex;gap:6px;padding:6px;background:var(--plate);flex-wrap:wrap}.tr .ctl button{min-height:40px;padding:4px 12px;border-radius:5px;border:1px solid #555;background:#26292c;color:#fff;font-weight:600}
 .tr .ctl span{color:#fff;align-self:center;font-size:14px;flex:1;min-width:80px}
 body.trm .modal{align-items:flex-end}body.trm .box{max-height:56vh}
+.grp{display:grid;gap:6px;font-size:14px;color:var(--mut);font-weight:500}.chk{display:flex;flex-wrap:wrap;gap:6px}
+.chk label{display:flex!important;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);font-size:15px;cursor:pointer}
+.chk input{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:#c69f00}.chk label:has(input:checked){border-color:var(--y);background:color-mix(in srgb,var(--y) 22%,var(--bg))}
 .dev .num{font-family:"Barlow Condensed",sans-serif;background:var(--y);color:#111;border-radius:3px;padding:0 6px;margin-right:6px}
 a.lnk{color:inherit;font-weight:600}
 .dev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 14px;border:1px solid var(--line);border-left:6px solid var(--y);border-radius:6px;background:var(--panel);cursor:pointer;text-align:left;width:100%;min-height:44px}
@@ -116,10 +119,10 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const SEV=['None','Low','Medium','High','Critical'];
 const SURVEY_F=[['site','Site name'],['client','Client'],['date','Date','date'],['auditor','Auditor'],['scope','Scope / notes','area']];
 const ZONE_F=[['name','Zone name'],['purpose','Function / systems'],['conduits','Conduits / connections','area']];
-const CAB_F=[['name','Cabinet / panel ID'],['loc','Location / room'],['lock','Physically secured?','sel',['','Locked','Unlocked','No lock fitted']],['sev','Severity','sel',SEV],['finding','Finding','area'],['notes','Notes / recommendation','area']];
-const DEV_F=[['type','Device type','sel',['','PLC','HMI','Switch','Router','Firewall','Remote I/O','Drive / VFD','Safety controller','Gateway / converter','Industrial PC','Power supply / UPS','Other']],['name','Name / tag'],['make','Make / model'],['fw','Firmware / version'],['ip','IP address'],['vlan','VLAN / network'],['serial','Serial number'],['asset','Asset tag'],['dnotes','Notes','area']];
+const CAB_F=[['name','Cabinet / panel ID'],['loc','Location / room'],['lock','Physically secured?','sel',['','Locked','Unlocked','No lock fitted']],['remote','Remote access found','multi',['None','Modem','4G / cellular router','VPN appliance','Remote software']],['wifi','Wireless found','multi',['None','Wi-Fi','Bluetooth','Cellular']],['usb','Removable media exposure','multi',['None','USB ports accessible','USB media left','Laptop / PC']],['creds','Credentials on display','sel',['','No','Yes']],['draw','Drawings','sel',['','Current','Out of date','None']],['labels','Labelling','sel',['','Good','Partial','None']],['sev','Severity','sel',SEV],['finding','Finding','area'],['notes','Notes / recommendation','area']];
+const DEV_F=[['type','Device type','sel',['','PLC','HMI','Switch','Router','Firewall','Remote I/O','Drive / VFD','Safety controller','Gateway / converter','Industrial PC','Power supply / UPS','Other']],['name','Name / tag'],['make','Make / model'],['fw','Firmware / version'],['ip','IP address'],['vlan','VLAN / network'],['serial','Serial number'],['asset','Asset tag'],['mac','MAC address'],['key','Key switch','sel',['','RUN','PROG','REM','N/A (no key switch)']],['keyin','Key left in','sel',['','No','Yes']],['life','Lifecycle','sel',['','Supported','End of sale','End of life','Unknown']],['mon','In monitoring (e.g. xDome)','sel',['','Yes','No','Not checked']],['dnotes','Notes','area']];
 const devLabel=d=>d.name||d.type||'Unnamed device';
-const CON_F=[['to','Connected to','list'],['port','Local port / interface'],['rport','Remote port'],['medium','Cable / medium','sel',['','Copper (RJ45)','Fibre','Serial RS-485','Serial RS-232','Fieldbus cable','Wireless','Hardwired I/O','Other']],['proto','Protocol','sel',['','PROFINET','EtherNet/IP','Modbus TCP','Modbus RTU','PROFIBUS','S7comm','OPC UA','OPC DA','DNP3','IEC 61850','IEC 104','BACnet','HART','CC-Link','EtherCAT','SNMP','HTTP/HTTPS','SSH','RDP','VNC','Proprietary','Unknown','Other']],['func','Function','sel',['','Control / I/O','HMI / SCADA','Engineering / programming','Remote access','Historian / data','Safety','Monitoring','Network uplink','Time sync','Other']],['cnotes','Notes']];
+const CON_F=[['to','Connected to','list'],['port','Local port / interface'],['rport','Remote port'],['medium','Cable / medium','sel',['','Copper (RJ45)','Fibre','Serial RS-485','Serial RS-232','Fieldbus cable','Wireless','Hardwired I/O','Other']],['proto','Protocol','sel',['','PROFINET','EtherNet/IP','Modbus TCP','Modbus RTU','PROFIBUS','S7comm','OPC UA','OPC DA','DNP3','IEC 61850','IEC 104','BACnet','HART','CC-Link','EtherCAT','SNMP','HTTP/HTTPS','SSH','RDP','VNC','Proprietary','Unknown','Other']],['func','Function','sel',['','Control / I/O','HMI / SCADA','Engineering / programming','Remote access','Historian / data','Safety','Monitoring','Network uplink','Time sync','Other']],['lab','Cable labelled','sel',['','Yes','Partial','No']],['stat','Link status','sel',['','In use','Spare, patched','Disconnected','Unknown']],['enc','Encrypted / authenticated','sel',['','Yes','No','Unknown']],['cnotes','Notes']];
 let db,items=[],view={t:'home'},q='',urls=[],dl=null,tr=null,trZ=1,pend=null;
 
 /* ---------- IndexedDB ---------- */
@@ -144,8 +147,9 @@ function go(v){if(v.id!==view.id){tr=null;trZ=1}view=v;q='';render();scrollTo(0,
 function crumbs(){const c=[];let i=view.id&&get(view.id);while(i){c.unshift(i);i=get(i.parent)}
   $('#crumbs').innerHTML='<span class="tag">OT SURVEY</span><a data-go="home">Surveys</a>'+c.map(x=>`<span class="sep">/</span><a data-go="${x.id}">${esc(label(x))}</a>`).join('')}
 function formHTML(fields,obj){return '<form class="f" onsubmit="return false">'+fields.map(([k,l,t,opts])=>{const v=obj[k]??'';
-  const inp=t==='area'?`<textarea data-k="${k}">${esc(v)}</textarea>`:t==='sel'?`<select data-k="${k}">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input data-k="${k}" type="${t||'text'}" value="${esc(v)}" autocomplete="off">`;
-  return `<label class="${t==='area'?'wide':''}">${esc(l)}${inp}</label>`}).join('')+'</form>'}
+  const sel=String(v).split(', ');
+  const inp=t==='multi'?`<div class="chk" data-k="${k}" data-multi="1">${opts.map(o=>`<label><input type="checkbox" value="${esc(o)}"${sel.includes(o)?' checked':''}>${esc(o)}</label>`).join('')}</div>`:t==='area'?`<textarea data-k="${k}">${esc(v)}</textarea>`:t==='sel'?`<select data-k="${k}">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input data-k="${k}" type="${t||'text'}" value="${esc(v)}" autocomplete="off">`;
+  return t==='multi'?`<div class="wide grp"><span>${esc(l)}</span>${inp}</div>`:`<label class="${t==='area'?'wide':''}">${esc(l)}${inp}</label>`}).join('')+'</form>'}
 function sevBadge(s){const n=Math.max(0,SEV.indexOf(s||'None'));return s&&n>0?`<span class="sev s${n}">${esc(s)}</span>`:''}
 function cabStats(id){const cs=items.filter(i=>i.type==='cabinet'&&i.parent===id);return cs}
 
@@ -155,7 +159,7 @@ function render(){urls.forEach(URL.revokeObjectURL);urls=[];crumbs();const a=$('
     ${ss.length?`<div class="list">${ss.map(s=>{const zs=kids(s.id);const cn=zs.reduce((n,z)=>n+kids(z.id).length,0);
       return `<div class="plate" tabindex="0" data-go="${s.id}"><b>${esc(label(s))}</b><small>${esc([s.client,s.date].filter(Boolean).join(' · '))}</small><span class="n">${zs.length} zones<br>${cn} cabinets</span></div>`}).join('')}</div>`
     :`<div class="empty">No surveys yet. Start one for the site you're walking down, then add zones and cabinets as you go.</div>`}
-    <p class="note">No phone on site? <a class="lnk" href="form.pdf" target="_blank" rel="noopener">Print the blank paper form</a> (2 pages per cabinet), then use Scan paper form back at your desk.</p><p class="note" id="store"></p>`;
+    <p class="note">No phone on site? <a class="lnk" href="form.pdf" target="_blank" rel="noopener">Print the blank paper form</a> (3 pages per cabinet), then use Scan paper form back at your desk.</p><p class="note" id="store"></p>`;
     b.innerHTML=`<button class="btn pri" data-act="newSurvey">+ New survey</button><button class="btn" data-act="import">Import backup</button>`;
     storeNote();return}
   const it=get(view.id);if(!it){go({t:'home'});return}
@@ -218,7 +222,7 @@ function devBox(c,id){const d=(c.devices||[]).find(x=>x.id===id);if(!d)return;
   $('#ok').onclick=async()=>{await save(c);close();drawDevs(c);drawPhotos(c.id)};
   $('#rm').onclick=async e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to delete';return}
     c.devices=c.devices.filter(x=>x.id!==id);await save(c);for(const p of await photosOf(c.id))if(p.dev===id){p.dev='';await put('photos',p)}close();toast('Device deleted');render()}}
-function bindForm(it,root=$('#app'),after,tgt=it){let t;root.querySelectorAll('.f [data-k]').forEach(e=>e.addEventListener('input',()=>{tgt[e.dataset.k]=e.value;clearTimeout(t);t=setTimeout(()=>{save(it);crumbs();after&&after()},350)}))}
+function bindForm(it,root=$('#app'),after,tgt=it){let t;root.querySelectorAll('.f [data-k]').forEach(e=>e.addEventListener('input',()=>{tgt[e.dataset.k]=e.dataset.multi?[...e.querySelectorAll('input:checked')].map(x=>x.value).join(', '):e.value;clearTimeout(t);t=setTimeout(()=>{save(it);crumbs();after&&after()},350)}))}
 function searchBind(s){const inp=$('#q');const run=()=>{q=inp.value.trim().toLowerCase();const r=$('#res');if(!q){r.innerHTML='';return}
   const zs=kids(s.id);const hits=[];const m=v=>String(v||'').toLowerCase().includes(q);zs.forEach(z=>kids(z.id).forEach(c=>{if(CAB_F.some(([k])=>m(c[k]))||(c.devices||[]).some(d=>DEV_F.some(([k])=>m(d[k]))||(d.conns||[]).some(k=>CON_F.some(([f])=>m(k[f])))))hits.push([z,c])}));
   r.innerHTML=`<div class="list">${hits.map(([z,c])=>`<div class="plate" tabindex="0" data-go="${c.id}"><b>${esc(label(c))}</b><small>${esc(label(z))} ${sevBadge(c.sev)}</small></div>`).join('')||'<div class="empty">No matches.</div>'}</div>`};

@@ -10,4 +10,4 @@ To update: replace `index.html` and bump `VERSION` in `sw.js`.
 
 ## Paper fallback
 
-`form.pdf` is a two-page A4 cabinet sheet (cabinet + devices, then connections/cabling) that matches the app's fields. In the app, use **Scan paper form** on a cabinet (or **+ From paper form** on a zone) to photograph the sheets; the scan stays pinned at the top of the screen while you type the values in.
+`form.pdf` is a three-page A4 cabinet sheet (cabinet + checks + devices, device security, connections/cabling) that matches the app's fields. In the app, use **Scan paper form** on a cabinet (or **+ From paper form** on a zone) to photograph the sheets; the scan stays pinned at the top of the screen while you type the values in.
