@@ -1,5 +1,5 @@
 // OT Site Survey offline cache. Bump VERSION when you upload a new index.html.
-const VERSION = 'ot-survey-v6';
+const VERSION = 'ot-survey-v7';
 const CORE = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './form.pdf'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   // App page: try the network for updates, fall back to the cached copy offline.
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return r; })
+      fetch(req, { cache: 'no-store' }).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return r; })
         .catch(() => caches.match('./index.html'))
     );
     return;

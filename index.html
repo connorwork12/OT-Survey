@@ -531,7 +531,7 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
     case 'delete':confirmBox(`Delete "${label(it)}"${it.type!=='cabinet'?' and everything inside it':''}, including photos? This can't be undone.`,async()=>{const p=it.parent;await remove(it.id);toast('Deleted');go(p?{t:'x',id:p}:{t:'home'})});break}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.plate'))e.target.click();if(e.key==='Escape')close()});
 
-if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
 (async()=>{try{db=await open();items=await getAll('items');for(const c of items.filter(i=>i.type==='cabinet'&&!i.devices&&(i.make||i.fw||i.net||i.asset))){c.devices=[{id:uid(),make:c.make||'',fw:c.fw||'',vlan:c.net||'',asset:c.asset||''}];await save(c)}try{await navigator.storage?.persist?.()}catch{}render()}
   catch(e){$('#app').innerHTML='<h1>Storage unavailable</h1><p class="sub">This browser view blocks on-device storage, so nothing can be saved here. Open the page in Safari or Chrome directly.</p>'}
   try{dl=window.claude?.use?await window.claude.use('downloads'):null}catch{dl=null}})();
