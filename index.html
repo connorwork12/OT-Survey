@@ -161,15 +161,15 @@ function render(){urls.forEach(URL.revokeObjectURL);urls=[];crumbs();const a=$('
   if(view.t==='home'){const ss=items.filter(i=>i.type==='survey').sort((x,y)=>y.created-x.created);
     a.innerHTML=`<h1>Site surveys</h1><p class="sub">Photos and records stay on this device only. Export a ZIP after each visit as your backup.</p>
     ${ss.length?`<div class="list">${ss.map(s=>{const zs=kids(s.id);const cn=zs.reduce((n,z)=>n+kids(z.id).length,0);
-      return `<div class="plate" tabindex="0" data-go="${s.id}"><b>${esc(label(s))}</b><small>${esc([s.client,s.date].filter(Boolean).join(' · '))}</small><span class="n">${zs.length} zones<br>${cn} cabinets</span></div>`}).join('')}</div>`
+      return `<div class="plate" tabindex="0" data-go="${s.id}"><b>${s.demo?'<span class="tag" style="font-size:13px;vertical-align:middle;margin-right:6px">DEMO</span>':''}${esc(label(s))}</b><small>${esc([s.client,s.date].filter(Boolean).join(' · '))}</small><span class="n">${zs.length} zones<br>${cn} cabinets</span></div>`}).join('')}</div>`
     :`<div class="empty">No surveys yet. Start one for the site you're walking down, then add zones and cabinets as you go.</div>`}
     <p class="note">No phone on site? <a class="lnk" href="https://connorwork12.github.io/OT-Survey/form.pdf" target="_blank" rel="noopener">Print the blank paper form</a> (3 pages per cabinet), then use Scan paper form back at your desk.</p><p class="note" id="store"></p>`;
-    b.innerHTML=`<button class="btn pri" data-act="newSurvey">+ New survey</button><button class="btn" data-act="import">Import backup</button>`;
+    b.innerHTML=`<button class="btn pri" data-act="newSurvey">+ New survey</button><button class="btn" data-act="import">Import backup</button><button class="btn" data-act="demo">Demo site</button>`;
     storeNote();return}
   if(view.t==='diagram'){const sv=get(view.id);if(!sv){go({t:'home'});return}renderDiagram(sv);return}
   const it=get(view.id);if(!it){go({t:'home'});return}
   if(it.type==='survey'){const zs=kids(it.id);
-    a.innerHTML=`<h1>${esc(label(it))}</h1><p class="sub">${esc([it.client,it.date].filter(Boolean).join(' · '))}</p>
+    a.innerHTML=`${it.demo?'<div class="empty" style="text-align:left;margin-bottom:10px"><b>Demo site with made-up data.</b> Try the network diagram, open cabinets and devices, or export a ZIP. Delete it with Delete survey at the bottom when you are done.</div>':''}<h1>${esc(label(it))}</h1><p class="sub">${esc([it.client,it.date].filter(Boolean).join(' · '))}</p>
     <input class="search" id="q" placeholder="Search cabinets, assets, findings…" value="${esc(q)}"><div id="res"></div>
     <h2>Zones <small class="sub">${zs.length}</small></h2>
     ${zs.length?`<div class="list">${zs.map(z=>{const cs=kids(z.id);const worst=cs.reduce((m,c)=>Math.max(m,SEV.indexOf(c.sev||'None')),0);
@@ -264,6 +264,92 @@ function moveBox(it){const s=get(get(it.parent).parent);const zs=kids(s.id).filt
   modal(`<b>Move ${esc(label(it))} to:</b><div class="list">${zs.map(z=>`<button class="btn" data-z="${z.id}">${esc(label(z))}</button>`).join('')}</div><button class="btn" id="no">Cancel</button>`);
   $('#no').onclick=close;document.querySelectorAll('[data-z]').forEach(b=>b.onclick=async()=>{it.parent=b.dataset.z;await save(it);close();toast('Moved');render()})}
 
+/* ---------- demo site ---------- */
+const DEMO={site:'DEMO – Riverside Bottling Plant',client:'Example Beverages Ltd (fictional)',auditor:'Demo auditor',scope:'Example data to show how the app works. Delete this survey when you are done.',
+zones:[
+ {name:'Site DMZ',purpose:'Historian, jump host, patch server',cabs:[
+  {name:'SR-01',loc:'Server room',lock:'Locked',remote:'4G / cellular router',wifi:'None',usb:'USB ports accessible',creds:'No',draw:'Current',labels:'Good',sev:'High',
+   finding:'Vendor 4G router in rack gives an always-on remote path that bypasses the DMZ firewall.',notes:'Remove or put behind the firewall with MFA and session approval.',
+   devs:[
+    {type:'Firewall',name:'OT FW',make:'Fortinet FortiGate 100F',fw:'7.2.8',ip:'10.0.0.1',vlan:'10',mon:'Yes',life:'Supported',conns:[
+      {to:'CORPORATE LAN',port:'WAN1',proto:'HTTP/HTTPS',func:'Network uplink',medium:'Fibre',lab:'Yes',stat:'In use',enc:'Yes'},
+      {to:'NC-01 / 1',port:'port3',rport:'Gi1/1',func:'Network uplink',medium:'Fibre',lab:'Yes',stat:'In use',enc:'Unknown'}]},
+    {type:'Industrial PC',name:'Historian',make:'Dell PowerEdge R650',fw:'Win Server 2019',ip:'10.0.10.20',vlan:'10',mon:'Yes',life:'Supported',conns:[
+      {to:'NC-01 / 3',proto:'OPC UA',func:'Historian / data',medium:'Copper (RJ45)',lab:'Yes',stat:'In use',enc:'Yes'}]},
+    {type:'Industrial PC',name:'Jump host',make:'HPE DL20',fw:'Win Server 2016',ip:'10.0.10.30',vlan:'10',mon:'Yes',life:'End of sale',conns:[
+      {to:'NC-01 / 2',proto:'RDP',func:'Remote access',medium:'Copper (RJ45)',lab:'Partial',stat:'In use',enc:'Yes'}]},
+    {type:'Router',name:'Vendor 4G',make:'Teltonika RUT240',fw:'07.02',ip:'10.0.10.99',mon:'No',life:'Supported',conns:[
+      {to:'INTERNET (4G)',proto:'Other',cnotes:'OpenVPN tunnel to vendor',func:'Remote access',medium:'Wireless',lab:'No',stat:'In use',enc:'Yes'},
+      {to:'NC-01 / 1',port:'LAN1',func:'Remote access',medium:'Copper (RJ45)',lab:'No',stat:'In use',enc:'Unknown'}]}]}]},
+ {name:'Plant network',purpose:'Core switching, SCADA, engineering',cabs:[
+  {name:'NC-01',loc:'Control room',lock:'Unlocked',remote:'None',wifi:'None',usb:'Laptop / PC',creds:'Yes',draw:'Out of date',labels:'Partial',sev:'Medium',
+   finding:'SCADA admin password on a sticky note inside the door. Engineering laptop left connected to the core switch.',notes:'Remove credentials, rotate the password, lock the cabinet.',
+   devs:[
+    {type:'Switch',name:'Core switch',make:'Cisco IE-4010',fw:'15.2(7)E',ip:'10.1.0.1',vlan:'100',mon:'Yes',life:'Supported',conns:[
+      {to:'CP-101 / 3',port:'Gi1/5',rport:'P4',func:'Network uplink',medium:'Fibre',lab:'Yes',stat:'In use',enc:'No'},
+      {to:'CP-201 / 3',port:'Gi1/6',rport:'Gi1/1',func:'Network uplink',medium:'Fibre',lab:'Yes',stat:'In use',enc:'No'},
+      {to:'CP-301 / 2',port:'Gi1/9',func:'Network uplink',medium:'Copper (RJ45)',lab:'No',stat:'In use',enc:'No'},
+      {to:'NC-01 / 4',port:'Gi1/12',func:'Engineering / programming',medium:'Copper (RJ45)',lab:'No',stat:'Spare, patched',enc:'No'}]},
+    {type:'Industrial PC',name:'Eng workstation',make:'Siemens IPC547G',fw:'Win 10 LTSC',ip:'10.1.0.50',vlan:'100',mon:'Yes',life:'Supported',conns:[
+      {to:'CP-101 / 1',proto:'S7comm',func:'Engineering / programming',medium:'Copper (RJ45)',stat:'In use',enc:'No'},
+      {to:'CP-201 / 1',proto:'EtherNet/IP',func:'Engineering / programming',medium:'Copper (RJ45)',stat:'In use',enc:'No'}]},
+    {type:'Industrial PC',name:'SCADA server',make:'Siemens WinCC V7.5',fw:'SP2 Upd 9',ip:'10.1.0.10',vlan:'100',mon:'Yes',life:'Supported',conns:[
+      {to:'CP-101 / 1',proto:'S7comm',func:'HMI / SCADA',medium:'Copper (RJ45)',stat:'In use',enc:'No'},
+      {to:'CP-201 / 1',proto:'EtherNet/IP',func:'HMI / SCADA',medium:'Copper (RJ45)',stat:'In use',enc:'No'},
+      {to:'CP-301 / 2',proto:'Modbus TCP',func:'Monitoring',medium:'Copper (RJ45)',stat:'In use',enc:'No'},
+      {to:'SR-01 / 1',proto:'Other',cnotes:'NTP',func:'Time sync',medium:'Copper (RJ45)',stat:'In use',enc:'No'}]},
+    {type:'Other',name:'Contractor laptop',make:'Dell Latitude',ip:'DHCP',mon:'No',life:'Unknown',conns:[]}]}]},
+ {name:'Filling line 1',purpose:'Fillers, cappers, conveyors (Siemens)',cabs:[
+  {name:'CP-101',loc:'Line 1 mezzanine',lock:'Locked',remote:'None',wifi:'None',usb:'None',creds:'No',draw:'Current',labels:'Good',sev:'Low',
+   finding:'PLC key switch left in RUN with key inserted.',notes:'Remove keys and keep them in the key safe.',
+   devs:[
+    {type:'PLC',name:'Line 1 PLC',make:'Siemens S7-1516-3 PN/DP',fw:'V2.9.4',ip:'10.1.1.10',vlan:'101',serial:'S C-X4U12345',key:'RUN',keyin:'Yes',life:'Supported',mon:'Yes',mac:'28:63:36:A1:B2:C3',conns:[
+      {to:'CP-101 / 3',port:'X1 P1',rport:'P1',proto:'PROFINET',func:'Control / I/O',medium:'Copper (RJ45)',lab:'Yes',stat:'In use',enc:'No'}]},
+    {type:'HMI',name:'Filler HMI',make:'Siemens TP1200 Comfort',fw:'V16',ip:'10.1.1.20',vlan:'101',life:'Supported',mon:'Yes',conns:[
+      {to:'CP-101 / 1',proto:'S7comm',func:'HMI / SCADA',medium:'Copper (RJ45)',lab:'Yes',stat:'In use',enc:'No'}]},
+    {type:'Switch',name:'Line 1 switch',make:'Siemens SCALANCE XC208',fw:'V4.4',ip:'10.1.1.2',vlan:'101',life:'Supported',mon:'Yes',conns:[
+      {to:'CP-102 / 1',port:'P2',proto:'PROFINET',func:'Control / I/O',medium:'Copper (RJ45)',lab:'Yes',stat:'In use',enc:'No'}]}]},
+  {name:'CP-102',loc:'Line 1 floor',lock:'No lock fitted',remote:'None',wifi:'None',usb:'None',creds:'No',draw:'Current',labels:'Good',sev:'None',
+   devs:[
+    {type:'Remote I/O',name:'Capper I/O',make:'Siemens ET 200SP IM155-6PN',fw:'V4.2',ip:'10.1.1.31',vlan:'101',life:'Supported',mon:'Yes',conns:[
+      {to:'CP-102 / 2',proto:'PROFINET',func:'Control / I/O',medium:'Copper (RJ45)',lab:'Yes',stat:'In use',enc:'No'}]},
+    {type:'Drive / VFD',name:'Conveyor VFD',make:'Siemens SINAMICS G120',fw:'4.7 SP14',ip:'10.1.1.41',vlan:'101',life:'Supported',mon:'Yes',conns:[]}]}]},
+ {name:'Packaging line 2',purpose:'Case packer, palletiser (Rockwell)',cabs:[
+  {name:'CP-201',loc:'Packaging hall',lock:'Locked',remote:'None',wifi:'Wi-Fi',usb:'USB media left',creds:'No',draw:'None',labels:'None',sev:'Critical',
+   finding:'ControlLogix L73 on FW 20 (end of life, known CVEs) with a USB stick left in the PanelView and an unmanaged Wi-Fi bridge.',notes:'Plan controller migration; remove Wi-Fi bridge and USB media.',
+   devs:[
+    {type:'PLC',name:'Line 2 PLC',make:'Rockwell 1756-L73',fw:'20.011',ip:'10.1.2.10',vlan:'102',key:'REM',keyin:'Yes',life:'End of life',mon:'Yes',conns:[
+      {to:'CP-201 / 3',port:'EN2T',proto:'EtherNet/IP',func:'Control / I/O',medium:'Copper (RJ45)',lab:'No',stat:'In use',enc:'No'}]},
+    {type:'HMI',name:'Packer HMI',make:'PanelView Plus 6 1000',fw:'6.10',ip:'10.1.2.20',vlan:'102',life:'End of life',mon:'No',conns:[
+      {to:'CP-201 / 1',proto:'EtherNet/IP',func:'HMI / SCADA',medium:'Copper (RJ45)',lab:'No',stat:'In use',enc:'No'}]},
+    {type:'Switch',name:'Line 2 switch',make:'Stratix 5700',fw:'15.2(4)EA',ip:'10.1.2.2',vlan:'102',life:'Supported',mon:'Yes',conns:[
+      {to:'CP-201 / 4',port:'Fa1/8',func:'Network uplink',medium:'Copper (RJ45)',lab:'No',stat:'In use',enc:'No'}]},
+    {type:'Router',name:'Wi-Fi bridge',make:'Unknown consumer AP',ip:'192.168.1.1',mon:'No',life:'Unknown',conns:[
+      {to:'WAREHOUSE WI-FI',func:'Other',medium:'Wireless',lab:'No',stat:'In use',enc:'Unknown'}]}]}]},
+ {name:'Utilities',purpose:'Boiler, compressors',cabs:[
+  {name:'CP-301',loc:'Boiler house',lock:'Unlocked',remote:'Modem',wifi:'None',usb:'None',creds:'No',draw:'Out of date',labels:'Partial',sev:'Medium',
+   finding:'Dial-up modem on the boiler controller for vendor support, still powered.',notes:'Disconnect the modem; use the site remote-access process.',
+   devs:[
+    {type:'Safety controller',name:'Boiler BMS',make:'Siemens LMV52',fw:'3.10',life:'End of sale',mon:'No',conns:[
+      {to:'CP-301 / 2',port:'X92',rport:'COM1',proto:'Modbus RTU',func:'Monitoring',medium:'Serial RS-485',lab:'Yes',stat:'In use',enc:'No'},
+      {to:'VENDOR MODEM LINE',func:'Remote access',medium:'Other',lab:'No',stat:'In use',enc:'No'}]},
+    {type:'Gateway / converter',name:'Modbus gateway',make:'Moxa MGate MB3180',fw:'2.2',ip:'10.1.3.5',vlan:'103',life:'Supported',mon:'Yes',conns:[]}]}]}]};
+
+function demoPhoto(t1,t2){const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');
+  g.fillStyle='#2a2e31';g.fillRect(0,0,1200,900);g.fillStyle='#3b4145';for(let i=0;i<6;i++)g.fillRect(140,120+i*115,920,70);
+  g.fillStyle='#f5c400';g.fillRect(140,40,360,56);g.fillStyle='#111';g.font='bold 34px sans-serif';g.fillText(t1,160,80);
+  g.fillStyle='#fff';g.font='bold 64px sans-serif';g.textAlign='center';g.fillText('DEMO PHOTO',600,480);g.font='30px sans-serif';g.fillText(t2,600,530);
+  return new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',.8))}
+async function loadDemo(){const ex=items.find(i=>i.type==='survey'&&i.demo);if(ex){go({t:'x',id:ex.id});toast('Demo site already loaded');return}
+  toast('Building demo site…');
+  const s=await create('survey',null,{demo:true,site:DEMO.site,client:DEMO.client,auditor:DEMO.auditor,scope:DEMO.scope,date:today()});
+  for(const z of DEMO.zones){const zi=await create('zone',s.id,{name:z.name,purpose:z.purpose});
+    for(const c of z.cabs){const {devs,...rest}=c;
+      const ci=await create('cabinet',zi.id,{...rest,devices:devs.map(d=>({...d,id:uid(),conns:(d.conns||[]).map(k=>({...k}))}))});
+      const ph=await demoPhoto(c.name,'Cabinet front, door open');if(ph)await put('photos',{id:uid(),cab:ci.id,blob:ph,caption:'Front, door open',dev:'',form:false,ts:Date.now()});
+      const d0=ci.devices[0];if(d0){const p2=await demoPhoto(c.name,'Rating plate: '+devLabel(d0));if(p2)await put('photos',{id:uid(),cab:ci.id,blob:p2,caption:'Rating plate',dev:d0.id,form:false,ts:Date.now()+1})}}}
+  go({t:'x',id:s.id});toast('Demo site loaded')}
+
 /* ---------- network diagram ---------- */
 const FCOL={'Control / I/O':'#1f5fbf','HMI / SCADA':'#0f8b8d','Engineering / programming':'#7b3fbf','Remote access':'#c62828','Historian / data':'#5b6166','Safety':'#e07b00','Monitoring':'#2f7d5b','Network uplink':'#111315','Time sync':'#a0782c','Other':'#8a8f94','':'#8a8f94'};
 const SEVC=['#6b7177','#2f7d5b','#b8860b','#d2691e','#c62828'];
@@ -329,7 +415,7 @@ function buildDiagram(s){
   let out=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Barlow, Helvetica, Arial, sans-serif">
 <style>.dim{opacity:.1}.hl rect.row{fill:#fff4c2}[data-dd]{cursor:pointer}</style><rect width="${W}" height="${H}" fill="#ffffff"/>`;
   out+=zbox.map(b=>`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="#f3f4f5" stroke="#c9ced2" stroke-width="1.5"/>`).join('');
-  const zlab=zbox.map(b=>`<g paint-order="stroke" stroke="#f3f4f5" stroke-width="5" stroke-linejoin="round"><text x="${b.x+ZP}" y="${b.y+26}" font-size="18" font-weight="700" fill="#111315">${esc(trunc(label(b.z),Math.floor(b.w/10)))}</text>${b.z.purpose?`<text x="${b.x+b.w-ZP}" y="${b.y+26}" font-size="12" fill="#5b6166" text-anchor="end">${esc(trunc(b.z.purpose,Math.floor(b.w/14)))}</text>`:''}</g>`).join('');
+  const zlab=zbox.map(b=>`<g paint-order="stroke" stroke="#f3f4f5" stroke-width="5" stroke-linejoin="round"><text x="${b.x+ZP}" y="${b.y+26}" font-size="18" font-weight="700" fill="#111315">${esc(trunc(label(b.z),Math.floor(b.w/10)))}</text>${(()=>{const tn=trunc(label(b.z),Math.floor(b.w/10)),room=Math.floor((b.w-ZP*2-tn.length*10.5-16)/6.6);return b.z.purpose&&room>=8?`<text x="${b.x+b.w-ZP}" y="${b.y+26}" font-size="12" fill="#5b6166" text-anchor="end">${esc(trunc(b.z.purpose,room))}</text>`:''})()}</g>`).join('');
   out+=Object.values(xpos).map((e,i)=>{const id=[...ext.values()][i].id;return `<g data-dd="${id}"><rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" rx="19" fill="#ffffff" stroke="#111315" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${e.x+e.w/2}" y="${e.y+24}" font-size="13" font-weight="600" text-anchor="middle" fill="#111315">${esc(trunc([...ext.values()][i].name,Math.floor(e.w/7.2)))}</text></g>`}).join('');
   out+=`<g id="edges">${paths}</g>`;
   out+=zlab;
@@ -347,10 +433,13 @@ function buildDiagram(s){
     return g+'</g>'}).join('');
   // legend
   const used=[...new Set(edges.map(e=>e.k.func||''))];
-  let lx=40,ly=H-14;const leg=used.map(f=>{const t=f||'Function not set';const s=`<line x1="${lx}" y1="${ly-4}" x2="${lx+22}" y2="${ly-4}" stroke="${FCOL[f]||FCOL['']}" stroke-width="3"/><text x="${lx+27}" y="${ly}" font-size="11" fill="#333">${esc(t)}</text>`;lx+=t.length*6.4+48;return s}).join('');
+  let lx=40,ly=H-14;const legI=[...used.map(f=>[f||'Function not set',`stroke="${FCOL[f]||FCOL['']}" stroke-width="3"`]),...(edges.length?[['Leaves the zone','stroke="#f5c400" stroke-width="8" opacity=".55"']]:[])];
+  const leg=legI.map(([t,st])=>{const w=t.length*6.4+48;if(lx+w>W-20){lx=40;ly+=18}const s=`<line x1="${lx}" y1="${ly-4}" x2="${lx+22}" y2="${ly-4}" ${st}/><text x="${lx+27}" y="${ly}" font-size="11" fill="#333">${esc(t)}</text>`;lx+=w;return s}).join('');
+  const Hx=ly+14;
   const crossN=edges.filter(e=>{const bid=e.b.dev||e.b.cab||e.b.ext;return zoneOf(bid)!==e.az}).length;
-  out+=`<g>${leg}${edges.length?`<rect x="${lx}" y="${ly-8}" width="22" height="8" fill="#f5c400" opacity=".55"/><text x="${lx+27}" y="${ly}" font-size="11" fill="#333">Leaves the zone</text>`:''}</g></svg>`;
-  return{svg:out,W,H,edges,ext:[...ext.values()],zones:zones.length,cabs:cabs.length,devs:devs.length,cross:crossN}}
+  out+=`<g>${leg}</g></svg>`;
+  if(Hx>H)out=out.replace(`viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"`,`viewBox="0 0 ${W} ${Hx}" width="${W}" height="${Hx}"`).replace(`<rect width="${W}" height="${H}" fill="#ffffff"/>`,`<rect width="${W}" height="${Hx}" fill="#ffffff"/>`);
+  return{svg:out,W,H:Math.max(H,Hx),edges,ext:[...ext.values()],zones:zones.length,cabs:cabs.length,devs:devs.length,cross:crossN}}
 
 function renderDiagram(s){const a=$('#app'),b=$('#bar');const D=buildDiagram(s);
   a.innerHTML=`<h1>Network diagram</h1><p class="sub">${esc(label(s))} · ${D.zones} zones · ${D.cabs} cabinets · ${D.devs} devices · ${D.edges.length} links · ${D.cross} leave their zone</p>
@@ -432,6 +521,7 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
     case 'gal':$('#gal').click();break;
     case 'import':$('#imp').click();break;
     case 'export':exportZip(it);break;
+    case 'demo':loadDemo();break;
     case 'diagram':dgSel=null;dgZ=0;go({t:'diagram',id:it.id});break;
     case 'dgIn':{const bx=$('#dg');bx?._setZ(dgZ*1.3);break}
     case 'dgOut':{const bx=$('#dg');bx?._setZ(dgZ/1.3);break}
