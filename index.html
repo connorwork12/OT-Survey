@@ -81,6 +81,10 @@ body.trm .modal{align-items:flex-end}body.trm .box{max-height:56vh}
 .grp{display:grid;gap:6px;font-size:14px;color:var(--mut);font-weight:500}.chk{display:flex;flex-wrap:wrap;gap:6px}
 .chk label{display:flex!important;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);font-size:15px;cursor:pointer}
 .chk input{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:#c69f00}.chk label:has(input:checked){border-color:var(--y);background:color-mix(in srgb,var(--y) 22%,var(--bg))}
+.dg{border:1px solid var(--line);border-radius:8px;background:#fff;overflow:auto;height:min(68vh,760px);-webkit-overflow-scrolling:touch}.dg svg{display:block}
+.dgc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.dgc .btn{min-width:48px}.dgc span{color:var(--mut);font-size:14px}
+.dgi{margin-top:12px;background:var(--panel);border-radius:8px;padding:12px 14px;display:grid;gap:6px}.dgi small{color:var(--mut)}.dgi ul{margin:4px 0;padding-left:0;list-style:none;display:grid;gap:6px}.dgi li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}
+.sw{flex:none;width:18px;height:4px;border-radius:2px;display:inline-block;transform:translateY(-3px)}
 .dev .num{font-family:"Barlow Condensed",sans-serif;background:var(--y);color:#111;border-radius:3px;padding:0 6px;margin-right:6px}
 a.lnk{color:inherit;font-weight:600}
 .dev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 14px;border:1px solid var(--line);border-left:6px solid var(--y);border-radius:6px;background:var(--panel);cursor:pointer;text-align:left;width:100%;min-height:44px}
@@ -145,7 +149,7 @@ async function remove(id){for(const c of kids(id))await remove(c.id);const i=get
 /* ---------- rendering ---------- */
 function go(v){if(v.id!==view.id){tr=null;trZ=1}view=v;q='';render();scrollTo(0,0)}
 function crumbs(){const c=[];let i=view.id&&get(view.id);while(i){c.unshift(i);i=get(i.parent)}
-  $('#crumbs').innerHTML='<span class="tag">OT SURVEY</span><a data-go="home">Surveys</a>'+c.map(x=>`<span class="sep">/</span><a data-go="${x.id}">${esc(label(x))}</a>`).join('')}
+  $('#crumbs').innerHTML='<span class="tag">OT SURVEY</span><a data-go="home">Surveys</a>'+c.map(x=>`<span class="sep">/</span><a data-go="${x.id}">${esc(label(x))}</a>`).join('')+(view.t==='diagram'?'<span class="sep">/</span><a>Diagram</a>':'')}
 function formHTML(fields,obj){return '<form class="f" onsubmit="return false">'+fields.map(([k,l,t,opts])=>{const v=obj[k]??'';
   const sel=String(v).split(', ');
   const inp=t==='multi'?`<div class="chk" data-k="${k}" data-multi="1">${opts.map(o=>`<label><input type="checkbox" value="${esc(o)}"${sel.includes(o)?' checked':''}>${esc(o)}</label>`).join('')}</div>`:t==='area'?`<textarea data-k="${k}">${esc(v)}</textarea>`:t==='sel'?`<select data-k="${k}">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input data-k="${k}" type="${t||'text'}" value="${esc(v)}" autocomplete="off">`;
@@ -159,9 +163,10 @@ function render(){urls.forEach(URL.revokeObjectURL);urls=[];crumbs();const a=$('
     ${ss.length?`<div class="list">${ss.map(s=>{const zs=kids(s.id);const cn=zs.reduce((n,z)=>n+kids(z.id).length,0);
       return `<div class="plate" tabindex="0" data-go="${s.id}"><b>${esc(label(s))}</b><small>${esc([s.client,s.date].filter(Boolean).join(' · '))}</small><span class="n">${zs.length} zones<br>${cn} cabinets</span></div>`}).join('')}</div>`
     :`<div class="empty">No surveys yet. Start one for the site you're walking down, then add zones and cabinets as you go.</div>`}
-    <p class="note">No phone on site? <a class="lnk" href="form.pdf" target="_blank" rel="noopener">Print the blank paper form</a> (3 pages per cabinet), then use Scan paper form back at your desk.</p><p class="note" id="store"></p>`;
+    <p class="note">No phone on site? <a class="lnk" href="https://connorwork12.github.io/OT-Survey/form.pdf" target="_blank" rel="noopener">Print the blank paper form</a> (3 pages per cabinet), then use Scan paper form back at your desk.</p><p class="note" id="store"></p>`;
     b.innerHTML=`<button class="btn pri" data-act="newSurvey">+ New survey</button><button class="btn" data-act="import">Import backup</button>`;
     storeNote();return}
+  if(view.t==='diagram'){const sv=get(view.id);if(!sv){go({t:'home'});return}renderDiagram(sv);return}
   const it=get(view.id);if(!it){go({t:'home'});return}
   if(it.type==='survey'){const zs=kids(it.id);
     a.innerHTML=`<h1>${esc(label(it))}</h1><p class="sub">${esc([it.client,it.date].filter(Boolean).join(' · '))}</p>
@@ -172,7 +177,7 @@ function render(){urls.forEach(URL.revokeObjectURL);urls=[];crumbs();const a=$('
     :`<div class="empty">Add your first zone, e.g. "Level 1 – Packaging line" or "Site DMZ".</div>`}
     <h2>Survey details</h2>${formHTML(SURVEY_F,it)}
     <h2>&nbsp;</h2><button class="btn dan" data-act="delete">Delete survey</button>`;
-    b.innerHTML=`<button class="btn pri" data-act="newZone">+ Add zone</button><button class="btn" data-act="export">Export ZIP</button>`;
+    b.innerHTML=`<button class="btn pri" data-act="newZone">+ Add zone</button><button class="btn" data-act="diagram">Network diagram</button><button class="btn" data-act="export">Export ZIP</button>`;
     bindForm(it);searchBind(it);return}
   if(it.type==='zone'){const cs=kids(it.id);
     a.innerHTML=`<h1>${esc(label(it))}</h1><p class="sub">${esc(it.purpose||'Zone')}</p>
@@ -259,6 +264,122 @@ function moveBox(it){const s=get(get(it.parent).parent);const zs=kids(s.id).filt
   modal(`<b>Move ${esc(label(it))} to:</b><div class="list">${zs.map(z=>`<button class="btn" data-z="${z.id}">${esc(label(z))}</button>`).join('')}</div><button class="btn" id="no">Cancel</button>`);
   $('#no').onclick=close;document.querySelectorAll('[data-z]').forEach(b=>b.onclick=async()=>{it.parent=b.dataset.z;await save(it);close();toast('Moved');render()})}
 
+/* ---------- network diagram ---------- */
+const FCOL={'Control / I/O':'#1f5fbf','HMI / SCADA':'#0f8b8d','Engineering / programming':'#7b3fbf','Remote access':'#c62828','Historian / data':'#5b6166','Safety':'#e07b00','Monitoring':'#2f7d5b','Network uplink':'#111315','Time sync':'#a0782c','Other':'#8a8f94','':'#8a8f94'};
+const SEVC=['#6b7177','#2f7d5b','#b8860b','#d2691e','#c62828'];
+const nrm=x=>String(x||'').trim().toUpperCase().replace(/\s+/g,' ');
+const trunc=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t};
+let dgSel=null,dgZ=0;
+function buildDiagram(s){
+  const zones=kids(s.id),cabs=[],devs=[];
+  zones.forEach(z=>kids(z.id).forEach(c=>{cabs.push({c,z});(c.devices||[]).forEach((d,i)=>devs.push({d,c,z,n:i+1}))}));
+  // resolve "connected to" text into a device, a cabinet or an outside node
+  const ext=new Map();
+  const resolve=to=>{const t=nrm(to);if(!t)return null;
+    const k=t.lastIndexOf('/');const cp=k>=0?t.slice(0,k).trim():t,dp=k>=0?t.slice(k+1).trim():'';
+    const cab=cabs.find(x=>nrm(label(x.c))===cp);
+    if(cab){const ds=cab.c.devices||[];let d=null;
+      if(dp){d=/^\d+$/.test(dp)?ds[+dp-1]:ds.find(x=>nrm(devLabel(x))===dp||nrm(x.name)===dp)}
+      return d?{dev:d.id}:{cab:cab.c.id}}
+    const byDev=devs.filter(x=>nrm(devLabel(x.d))===t||nrm(x.d.ip)===t);if(byDev.length===1)return{dev:byDev[0].d.id};
+    if(!ext.has(t))ext.set(t,{id:'x'+ext.size,name:String(to).trim()});return{ext:ext.get(t).id}};
+  const edges=[],seen=new Set();
+  devs.forEach(({d,z})=>(d.conns||[]).forEach(k=>{const b=resolve(k.to);if(!b)return;
+    const bid=b.dev||b.cab||b.ext;if(bid===d.id)return;
+    const key=[d.id,bid].sort().join('|')+'|'+(k.proto||'');if(seen.has(key))return;seen.add(key);
+    edges.push({a:d.id,b,k,az:z.id})}));
+  // layout
+  const CW=230,RH=26,HDR=36,CG=28,ZP=18,ZH=40,ZG=70,MAXW=1500,TOP=30;
+  const pos={},cpos={},zbox=[],xpos={};
+  let y0=TOP;
+  if(ext.size){let x=40;[...ext.values()].forEach(e=>{const w=Math.max(130,Math.min(220,e.name.length*7.5+30));xpos[e.id]={x,y:y0,w,h:38};x+=w+30});y0+=38+80}
+  let x=40,y=y0,rowH=0,W=0;
+  zones.forEach(z=>{const cs=kids(z.id);const cols=Math.max(1,Math.min(3,cs.length));
+    const rows=[];for(let i=0;i<cs.length;i+=cols)rows.push(cs.slice(i,i+cols));
+    const ch=c=>HDR+Math.max(1,(c.devices||[]).length)*RH+8;
+    const zw=ZP*2+cols*CW+(cols-1)*CG;
+    const zh=ZH+(rows.length?rows.reduce((h,r)=>h+Math.max(...r.map(ch))+CG,0)-CG:40)+ZP;
+    if(x>40&&x+zw>MAXW){x=40;y+=rowH+ZG;rowH=0}
+    zbox.push({z,x,y,w:zw,h:zh});
+    let cy=y+ZH;rows.forEach(r=>{let cx=x+ZP;const rh=Math.max(...r.map(ch));
+      r.forEach(c=>{cpos[c.id]={x:cx,y:cy,w:CW,h:ch(c),z:z.id};(c.devices||[]).forEach((d,i)=>{pos[d.id]={x:cx,y:cy+HDR+i*RH,w:CW,h:RH,cy:cy+HDR+i*RH+RH/2,cab:c.id,z:z.id}});cx+=CW+CG});cy+=rh+CG});
+    x+=zw+ZG;rowH=Math.max(rowH,zh);W=Math.max(W,x)});
+  const H=Math.max(y+rowH+40,y0+60);W=Math.max(W,...Object.values(xpos).map(e=>e.x+e.w+40),420);
+  // anchor points
+  const anchor=(id,toward)=>{if(pos[id]){const p=pos[id];const right=toward>p.x+p.w/2;return{x:right?p.x+p.w:p.x,y:p.cy,s:right?1:-1}}
+    if(cpos[id]){const p=cpos[id];const right=toward>p.x+p.w/2;return{x:right?p.x+p.w:p.x,y:p.y+HDR/2,s:right?1:-1}}
+    const e=xpos[id];return{x:e.x+e.w/2,y:e.y+e.h,s:0,v:1}};
+  const centre=id=>pos[id]?pos[id].x+pos[id].w/2:cpos[id]?cpos[id].x+cpos[id].w/2:xpos[id].x+xpos[id].w/2;
+  const zoneOf=id=>pos[id]?.z||cpos[id]?.z||null;
+  let loop=0;
+  const paths=edges.map((e,i)=>{const bid=e.b.dev||e.b.cab||e.b.ext;
+    const same=pos[e.a]&&(pos[bid]?.cab===pos[e.a].cab||cpos[bid]&&bid===pos[e.a].cab);
+    let pa,pb,dpath;
+    if(same){const p=pos[e.a];const q=pos[bid]||{cy:cpos[bid].y+HDR/2};const ox=p.x+p.w,o=22+(loop++%4)*7;
+      dpath=`M${ox} ${p.cy} C${ox+o} ${p.cy} ${ox+o} ${q.cy} ${ox} ${q.cy}`}
+    else{pa=anchor(e.a,centre(bid));pb=anchor(bid,centre(e.a));
+      const dx=Math.max(50,Math.abs(pb.x-pa.x)*.4);
+      const c1=`${pa.x+pa.s*dx} ${pa.y}`,c2=pb.v?`${pb.x} ${pb.y+Math.max(60,Math.abs(pb.y-pa.y)*.5)}`:`${pb.x+pb.s*dx} ${pb.y}`;
+      dpath=`M${pa.x} ${pa.y} C${c1} ${c2} ${pb.x} ${pb.y}`}
+    const k=e.k,col=FCOL[k.func||'']||FCOL[''],cross=!same&&zoneOf(bid)!==e.az;
+    const dash=k.medium==='Wireless'?'2 5':(k.stat==='Spare, patched'||k.stat==='Disconnected')?'7 5':'';
+    const op=k.stat==='Disconnected'?.45:1;
+    return `<g data-e="${esc(e.a)} ${esc(bid)}">${cross?`<path d="${dpath}" fill="none" stroke="#f5c400" stroke-width="8" stroke-linecap="round" opacity=".55"/>`:''}<path d="${dpath}" fill="none" stroke="${col}" stroke-width="${cross?2.6:2}" ${dash?`stroke-dasharray="${dash}"`:''} opacity="${op}"><title>${esc([k.port&&'Port '+k.port,'→ '+k.to,k.rport&&'port '+k.rport,k.proto,k.func,k.medium,k.stat].filter(Boolean).join(' · '))}</title></path></g>`}).join('');
+  // nodes
+  let out=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Barlow, Helvetica, Arial, sans-serif">
+<style>.dim{opacity:.1}.hl rect.row{fill:#fff4c2}[data-dd]{cursor:pointer}</style><rect width="${W}" height="${H}" fill="#ffffff"/>`;
+  out+=zbox.map(b=>`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="#f3f4f5" stroke="#c9ced2" stroke-width="1.5"/>`).join('');
+  const zlab=zbox.map(b=>`<g paint-order="stroke" stroke="#f3f4f5" stroke-width="5" stroke-linejoin="round"><text x="${b.x+ZP}" y="${b.y+26}" font-size="18" font-weight="700" fill="#111315">${esc(trunc(label(b.z),Math.floor(b.w/10)))}</text>${b.z.purpose?`<text x="${b.x+b.w-ZP}" y="${b.y+26}" font-size="12" fill="#5b6166" text-anchor="end">${esc(trunc(b.z.purpose,Math.floor(b.w/14)))}</text>`:''}</g>`).join('');
+  out+=Object.values(xpos).map((e,i)=>{const id=[...ext.values()][i].id;return `<g data-dd="${id}"><rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" rx="19" fill="#ffffff" stroke="#111315" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${e.x+e.w/2}" y="${e.y+24}" font-size="13" font-weight="600" text-anchor="middle" fill="#111315">${esc(trunc([...ext.values()][i].name,Math.floor(e.w/7.2)))}</text></g>`}).join('');
+  out+=`<g id="edges">${paths}</g>`;
+  out+=zlab;
+  out+=cabs.map(({c})=>{const p=cpos[c.id];const sv=Math.max(0,SEV.indexOf(c.sev||'None'));const ds=c.devices||[];
+    let g=`<g><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="6" fill="#ffffff" stroke="#16181a" stroke-width="1.5"/><path d="M${p.x} ${p.y+6} a6 6 0 0 1 6 -6 h${p.w-12} a6 6 0 0 1 6 6 v${HDR-6} h-${p.w} z" fill="#16181a"/>${sv?`<rect x="${p.x}" y="${p.y+HDR-4}" width="${p.w}" height="4" fill="${SEVC[sv]}"/>`:''}
+      <text x="${p.x+10}" y="${p.y+23}" font-size="15" font-weight="700" fill="#f4f5f5" data-dd="${c.id}">${esc(trunc(label(c),22))}</text>${c.loc?`<text x="${p.x+p.w-8}" y="${p.y+23}" font-size="10.5" fill="#b9bfc3" text-anchor="end">${esc(trunc(c.loc,12))}</text>`:''}`;
+    if(!ds.length)g+=`<text x="${p.x+10}" y="${p.y+HDR+18}" font-size="12" fill="#8a8f94">No devices recorded</text>`;
+    ds.forEach((d,i)=>{const r=pos[d.id];const flags=[];
+      if(d.life==='End of life'||d.life==='End of sale')flags.push(['EOL','#c62828']);
+      if(d.keyin==='Yes'||d.key==='PROG'||d.key==='REM')flags.push(['KEY','#b8860b']);
+      if(d.mon==='No')flags.push(['UNMON','#5b6166']);
+      let fx=r.x+r.w-6;const fl=flags.map(([t,cl])=>{const w=t.length*6.2+8;fx-=w+3;return `<rect x="${fx}" y="${r.y+6}" width="${w}" height="14" rx="3" fill="${cl}"/><text x="${fx+w/2}" y="${r.y+16.5}" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">${t}</text>`}).join('');
+      g+=`<g data-dd="${esc(d.id)}"><rect class="row" x="${r.x+1}" y="${r.y}" width="${r.w-2}" height="${r.h}" fill="${i%2?'#ffffff':'#f7f8f8'}"/><rect x="${r.x+6}" y="${r.y+6}" width="18" height="14" rx="3" fill="#f5c400"/><text x="${r.x+15}" y="${r.y+17}" font-size="10" font-weight="700" text-anchor="middle" fill="#111315">${i+1}</text>
+        <text x="${r.x+30}" y="${r.y+12}" font-size="11.5" font-weight="600" fill="#111315">${esc(trunc(devLabel(d),flags.length?17:24))}</text><text x="${r.x+30}" y="${r.y+22.5}" font-size="9.5" fill="#5b6166">${esc(trunc([d.type&&d.name?d.type:'',d.ip].filter(Boolean).join(' · '),flags.length?24:34))}</text>${fl}</g>`});
+    return g+'</g>'}).join('');
+  // legend
+  const used=[...new Set(edges.map(e=>e.k.func||''))];
+  let lx=40,ly=H-14;const leg=used.map(f=>{const t=f||'Function not set';const s=`<line x1="${lx}" y1="${ly-4}" x2="${lx+22}" y2="${ly-4}" stroke="${FCOL[f]||FCOL['']}" stroke-width="3"/><text x="${lx+27}" y="${ly}" font-size="11" fill="#333">${esc(t)}</text>`;lx+=t.length*6.4+48;return s}).join('');
+  const crossN=edges.filter(e=>{const bid=e.b.dev||e.b.cab||e.b.ext;return zoneOf(bid)!==e.az}).length;
+  out+=`<g>${leg}${edges.length?`<rect x="${lx}" y="${ly-8}" width="22" height="8" fill="#f5c400" opacity=".55"/><text x="${lx+27}" y="${ly}" font-size="11" fill="#333">Leaves the zone</text>`:''}</g></svg>`;
+  return{svg:out,W,H,edges,ext:[...ext.values()],zones:zones.length,cabs:cabs.length,devs:devs.length,cross:crossN}}
+
+function renderDiagram(s){const a=$('#app'),b=$('#bar');const D=buildDiagram(s);
+  a.innerHTML=`<h1>Network diagram</h1><p class="sub">${esc(label(s))} · ${D.zones} zones · ${D.cabs} cabinets · ${D.devs} devices · ${D.edges.length} links · ${D.cross} leave their zone</p>
+  ${D.devs?`<div class="dgc"><button class="btn" data-act="dgOut">−</button><button class="btn" data-act="dgIn">+</button><button class="btn" data-act="dgFit">Fit</button><span>Tap a device to show its links</span></div>
+  <div class="dg" id="dg">${D.svg}</div><div id="dginfo"></div>
+  ${D.ext.length?`<p class="note">Shown as outside the survey (dashed): ${D.ext.map(e=>esc(e.name)).join(', ')}. If any of these should be a cabinet or device, write "Connected to" as CABINET ID / DEVICE # or pick from the list.</p>`:''}`
+  :`<div class="empty">No devices recorded yet. Add devices and their connections to cabinets and the diagram builds itself.</div>`}`;
+  b.innerHTML=`<button class="btn" data-go="${s.id}">Back to survey</button>${D.devs?'<button class="btn pri" data-act="dgSvg">Save diagram (SVG)</button>':''}`;
+  if(!D.devs)return;
+  const box=$('#dg'),svg=box.querySelector('svg');
+  const fit=()=>Math.min(1,(box.clientWidth-4)/D.W);
+  const setZ=z=>{dgZ=Math.max(.15,Math.min(3,z));svg.setAttribute('width',Math.round(D.W*dgZ));svg.setAttribute('height',Math.round(D.H*dgZ))};
+  setZ(dgZ||fit());box._setZ=setZ;box._fit=fit;
+  const select=id=>{dgSel=id;svg.querySelectorAll('[data-e]').forEach(g=>g.classList.toggle('dim',!!id&&!g.dataset.e.split(' ').includes(id)));
+    svg.querySelectorAll('[data-dd]').forEach(g=>g.classList.toggle('hl',g.dataset.dd===id));
+    const info=$('#dginfo');if(!id){info.innerHTML='';return}
+    const f=findDev(id);const ls=D.edges.filter(e=>e.a===id||(e.b.dev||e.b.cab||e.b.ext)===id);
+    info.innerHTML=`<div class="dgi"><b>${esc(f?f.title:(D.ext.find(e=>e.id===id)?.name||label(get(id)||{})))}</b>${f?`<small>${esc(f.sub)}</small>`:''}
+      ${ls.length?`<ul>${ls.map(e=>{const k=e.k,from=findDev(e.a);return `<li><span class="sw" style="background:${FCOL[k.func||'']||FCOL['']}"></span>${esc(e.a===id?'→ '+k.to:'← '+(from?from.title:''))}${k.port?' · port '+esc(k.port):''}${k.proto?' · '+esc(k.proto):''}${k.func?' · '+esc(k.func):''}${k.medium?' · '+esc(k.medium):''}${k.stat&&k.stat!=='In use'?' · '+esc(k.stat):''}${k.enc==='No'?' · unencrypted':''}</li>`}).join('')}</ul>`:'<small>No links recorded.</small>'}
+      ${f?`<button class="btn" data-go="${esc(f.cab)}">Open cabinet</button>`:''}</div>`};
+  svg.addEventListener('click',e=>{const g=e.target.closest('[data-dd]');select(g&&g.dataset.dd!==dgSel?g.dataset.dd:null)});
+  if(dgSel)select(dgSel)}
+function findDev(id){for(const c of items.filter(i=>i.type==='cabinet')){const ds=c.devices||[];const k=ds.findIndex(d=>d.id===id);
+  if(k>=0){const d=ds[k];return{title:label(c)+' / '+(k+1)+' '+devLabel(d),sub:[d.type,d.make,d.ip,d.fw&&'FW '+d.fw].filter(Boolean).join(' · '),cab:c.id}}}return null}
+async function saveBlob(fn,blob,mime){
+  if(dl){try{await dl.save({filename:fn,data:blob});toast('Saved')}catch(e){toast(e?.code==='declined'?'Cancelled':'Save failed: '+(e?.message||e?.code||'unknown'))}return}
+  try{const file=new File([blob],fn,{type:mime});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:fn});toast('Shared');return}}catch(e){if(e?.name==='AbortError'){toast('Cancelled');return}}
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=fn;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Downloaded')}
+
 /* ---------- export / import ---------- */
 const safe=s=>String(s||'x').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'x';
 const csvc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -275,6 +396,7 @@ async function exportZip(s){if(!window.JSZip){toast('ZIP library did not load, c
   for(const z of kids(s.id))for(const c of kids(z.id))for(const d of (c.devices||[]))for(const k of (d.conns||[]))crow.push([label(z),label(c),devLabel(d),d.ip,...CON_F.map(([f])=>k[f])]);
   zip.file(`${root}/connections.csv`,'\ufeff'+crow.map(r=>r.map(csvc).join(',')).join('\r\n'));
   zip.file(`${root}/cabinets.csv`,'﻿'+[hdr,...rows].map(r=>r.map(csvc).join(',')).join('\r\n'));
+  try{const D=buildDiagram(s);if(D.devs)zip.file(`${root}/network-diagram.svg`,D.svg)}catch{}
   zip.file(`${root}/backup.json`,JSON.stringify({app:'ot-survey',v:1,exported:new Date().toString(),items:sub,photos:pm},null,1));
   const blob=await zip.generateAsync({type:'blob'});
   const fn=root+'.zip';
@@ -310,6 +432,11 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
     case 'gal':$('#gal').click();break;
     case 'import':$('#imp').click();break;
     case 'export':exportZip(it);break;
+    case 'diagram':dgSel=null;dgZ=0;go({t:'diagram',id:it.id});break;
+    case 'dgIn':{const bx=$('#dg');bx?._setZ(dgZ*1.3);break}
+    case 'dgOut':{const bx=$('#dg');bx?._setZ(dgZ/1.3);break}
+    case 'dgFit':{const bx=$('#dg');bx?._setZ(bx._fit());break}
+    case 'dgSvg':{const D=buildDiagram(it);saveBlob(safe(it.site)+'_network-diagram.svg',new Blob([D.svg],{type:'image/svg+xml'}),'image/svg+xml');break}
     case 'move':moveBox(it);break;
     case 'delete':confirmBox(`Delete "${label(it)}"${it.type!=='cabinet'?' and everything inside it':''}, including photos? This can't be undone.`,async()=>{const p=it.parent;await remove(it.id);toast('Deleted');go(p?{t:'x',id:p}:{t:'home'})});break}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.plate'))e.target.click();if(e.key==='Escape')close()});
