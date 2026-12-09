@@ -1,5 +1,5 @@
 // OT Site Survey offline cache. Bump VERSION when you upload a new index.html.
-const VERSION = 'ot-survey-v11';
+const VERSION = 'ot-survey-v12';
 const CORE = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './form.pdf'];
 
 self.addEventListener('install', e => {
