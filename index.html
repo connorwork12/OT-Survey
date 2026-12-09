@@ -91,6 +91,9 @@ body.trm .modal{align-items:flex-end}body.trm .box{max-height:56vh}
 .ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}.ck input{width:22px;height:22px;flex:none;margin-top:2px}.ck small{color:var(--mut)}
 .mt{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.mt select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--bg);color:var(--ink);width:100%}
 .cf{font-size:12px;font-weight:700;padding:1px 6px;border-radius:3px;color:#fff;white-space:nowrap}.cfHigh{background:#2f7d5b}.cfMedium{background:#b8860b}.cfLow{background:#6b7177}.cfUnmatched{background:#8a8f94}
+.cvstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:12px 0}.cvstat div{background:var(--plate);color:var(--plink);border-radius:6px;padding:10px 12px;display:grid}.cvstat b{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-size:30px;line-height:1}.cvstat span{font-size:13px;opacity:.8}
+.kv{border-collapse:collapse;width:100%;font-size:15px}.kv th{text-align:left;vertical-align:top;padding:7px 10px 7px 0;color:var(--mut);font-weight:500;width:34%}.kv td{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.kv td.bad{color:#c62828;font-weight:600}.kv small{color:var(--mut);font-weight:400}
+.pt td.warn{color:#b8860b;font-weight:600}.cvf .btn{min-height:40px;padding:4px 12px;flex:0 1 auto}
 .rev{display:grid;gap:12px;border:2px solid var(--y);border-radius:8px;padding:12px}details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .dev .num{font-family:"Barlow Condensed",sans-serif;background:var(--y);color:#111;border-radius:3px;padding:0 6px;margin-right:6px}
 a.lnk{color:inherit;font-weight:600}
@@ -155,9 +158,9 @@ async function create(type,parent,extra={}){const i={id:uid(),type,parent,create
 async function remove(id){for(const c of kids(id))await remove(c.id);const i=get(id);if(i?.type==='cabinet'){for(const p of await photosOf(id))await del('photos',p.id)}await del('items',id);items=items.filter(x=>x.id!==id)}
 
 /* ---------- rendering ---------- */
-function go(v){if(v.id!==view.id){tr=null;trZ=1}view=v;q='';render();scrollTo(0,0)}
+function go(v){if(view.t==='cfgview'&&v.t!=='cfgview')CV=null;if(v.id!==view.id){tr=null;trZ=1}view=v;q='';render();scrollTo(0,0)}
 function crumbs(){const c=[];let i=view.id&&get(view.id);while(i){c.unshift(i);i=get(i.parent)}
-  $('#crumbs').innerHTML='<span class="tag">OT SURVEY</span><a data-go="home">Surveys</a>'+c.map(x=>`<span class="sep">/</span><a data-go="${x.id}">${esc(label(x))}</a>`).join('')+(view.t==='diagram'?'<span class="sep">/</span><a>Diagram</a>':'')}
+  $('#crumbs').innerHTML='<span class="tag">OT SURVEY</span><a data-go="home">Surveys</a>'+c.map(x=>`<span class="sep">/</span><a data-go="${x.id}">${esc(label(x))}</a>`).join('')+(view.t==='diagram'?'<span class="sep">/</span><a>Diagram</a>':'')+(view.t==='cfgview'?'<span class="sep">/</span><a>Config viewer</a>':'')}
 function formHTML(fields,obj){return '<form class="f" onsubmit="return false">'+fields.map(([k,l,t,opts])=>{const v=obj[k]??'';
   const sel=String(v).split(', ');
   const inp=t==='multi'?`<div class="chk" data-k="${k}" data-multi="1">${opts.map(o=>`<label><input type="checkbox" value="${esc(o)}"${sel.includes(o)?' checked':''}>${esc(o)}</label>`).join('')}</div>`:t==='area'?`<textarea data-k="${k}">${esc(v)}</textarea>`:t==='sel'?`<select data-k="${k}">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input data-k="${k}" type="${t||'text'}" value="${esc(v)}" autocomplete="off">`;
@@ -172,8 +175,9 @@ function render(){urls.forEach(URL.revokeObjectURL);urls=[];crumbs();const a=$('
       return `<div class="plate" tabindex="0" data-go="${s.id}"><b>${s.demo?'<span class="tag" style="font-size:13px;vertical-align:middle;margin-right:6px">DEMO</span>':''}${esc(label(s))}</b><small>${esc([s.client,s.date].filter(Boolean).join(' · '))}</small><span class="n">${zs.length} zones<br>${cn} cabinets</span></div>`}).join('')}</div>`
     :`<div class="empty">No surveys yet. Start one for the site you're walking down, then add zones and cabinets as you go.</div>`}
     <p class="note">No phone on site? <a class="lnk" href="https://connorwork12.github.io/OT-Survey/form.pdf" target="_blank" rel="noopener">Print the blank paper form</a> (3 pages per cabinet), then use Scan paper form back at your desk.</p><p class="note" id="store"></p>`;
-    b.innerHTML=`<button class="btn pri" data-act="newSurvey">+ New survey</button><button class="btn" data-act="import">Import backup</button><button class="btn" data-act="demo">Demo site</button>`;
+    b.innerHTML=`<button class="btn pri" data-act="newSurvey">+ New survey</button><button class="btn" data-act="import">Import backup</button><button class="btn" data-act="demo">Demo site</button><button class="btn" data-act="cfgview">Config viewer</button>`;
     storeNote();return}
+  if(view.t==='cfgview'){renderCfgView();return}
   if(view.t==='diagram'){const sv=get(view.id);if(!sv){go({t:'home'});return}renderDiagram(sv);return}
   const it=get(view.id);if(!it){go({t:'home'});return}
   if(it.type==='survey'){const zs=kids(it.id);
@@ -572,6 +576,82 @@ function cfgReview(c,d,text,file){const R=parseConfig(text);const w=$('#cfgwork'
 
 const DEMO_CFG="CORE-SW01#show version\nCisco IOS Software, IE4010 Software (IE4010-UNIVERSALK9-M), Version 15.2(7)E4, RELEASE SOFTWARE (fc2)\nROM: Bootstrap program is IE4010 boot loader\nCORE-SW01 uptime is 412 days, 3 hours, 12 minutes\nSystem image file is \"flash:ie4010-universalk9-mz.152-7.E4.bin\"\ncisco IE-4010-4S24P (APM86XXX) processor (revision A0) with 655360K bytes of memory.\nProcessor board ID FDO2201X0AB\nBase Ethernet MAC Address       : 70:1F:53:12:34:00\nModel Number                    : IE-4010-4S24P\nSystem Serial Number            : FDO2201X0AB\n\nCORE-SW01#show running-config\nBuilding configuration...\n!\nversion 15.2\nno service pad\nservice timestamps log datetime msec\n!\nhostname CORE-SW01\n!\nenable password Plant2019\n!\nusername admin privilege 15 password 7 0822455D0A16\nusername vendor privilege 15 password 0 Vendor123\nno aaa new-model\n!\nip domain-name plant.local\n!\nvlan 1\n!\nvlan 100\n name PLANT-CORE\n!\nvlan 101\n name LINE1\n!\nvlan 102\n name LINE2\n!\nvlan 103\n name UTILITIES\n!\ninterface GigabitEthernet1/1\n description Uplink to OT FW port3\n switchport mode trunk\n!\ninterface GigabitEthernet1/2\n switchport mode access\n!\ninterface GigabitEthernet1/3\n description ENG-WS\n switchport access vlan 100\n switchport mode access\n!\ninterface GigabitEthernet1/4\n description SCADA-SRV\n switchport access vlan 100\n switchport mode access\n!\ninterface GigabitEthernet1/5\n description CP-101 Line 1 switch\n switchport trunk allowed vlan 101\n switchport mode trunk\n!\ninterface GigabitEthernet1/6\n description CP-201 Stratix\n switchport mode trunk\n!\ninterface GigabitEthernet1/7\n!\ninterface GigabitEthernet1/8\n shutdown\n!\ninterface GigabitEthernet1/9\n description CP-301 Modbus GW\n switchport access vlan 103\n switchport mode access\n!\ninterface GigabitEthernet1/12\n description spare\n switchport mode access\n!\ninterface Vlan1\n no ip address\n!\ninterface Vlan100\n ip address 10.1.0.1 255.255.255.0\n!\nip http server\nip http secure-server\n!\nsnmp-server community public RO\nsnmp-server community Pl4ntRW RW\n!\nline con 0\n exec-timeout 0 0\n password 7 104D000A0618\nline vty 0 4\n password 7 104D000A0618\n login\nline vty 5 15\n login\n transport input all\n!\nend\n\nCORE-SW01#show interfaces status\nPort      Name               Status       Vlan       Duplex  Speed Type\nGi1/1     Uplink to OT FW po connected    trunk      a-full a-1000 1000BaseSX SFP\nGi1/2                        notconnect   1            auto   auto 10/100/1000BaseTX\nGi1/3     ENG-WS             connected    100        a-full a-1000 10/100/1000BaseTX\nGi1/4     SCADA-SRV          connected    100        a-full a-1000 10/100/1000BaseTX\nGi1/5     CP-101 Line 1 swit connected    trunk      a-full a-1000 1000BaseSX SFP\nGi1/6     CP-201 Stratix     connected    trunk      a-full a-1000 1000BaseSX SFP\nGi1/7                        notconnect   1            auto   auto 10/100/1000BaseTX\nGi1/8                        disabled     1            auto   auto 10/100/1000BaseTX\nGi1/9     CP-301 Modbus GW   connected    103        a-full  a-100 10/100/1000BaseTX\nGi1/12    spare              connected    1          a-full a-1000 10/100/1000BaseTX\n\nCORE-SW01#show cdp neighbors detail\n-------------------------\nDevice ID: L2-STRATIX.plant.local\nEntry address(es):\n  IP address: 10.1.2.2\nPlatform: cisco IE-4000-8GT4G4E,  Capabilities: Switch IGMP\nInterface: GigabitEthernet1/6,  Port ID (outgoing port): GigabitEthernet1/1\nHoldtime : 151 sec\n\n-------------------------\nDevice ID: OT-FW\nEntry address(es):\n  IP address: 10.0.0.1\nPlatform: FortiGate-100F,  Capabilities: Router\nInterface: GigabitEthernet1/1,  Port ID (outgoing port): port3\nHoldtime : 120 sec\n\nCORE-SW01#show mac address-table\n          Mac Address Table\n-------------------------------------------\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n 100    001b.1baa.1050    DYNAMIC     Gi1/3\n 100    001b.1baa.1010    DYNAMIC     Gi1/4\n 103    0090.e8aa.3105    DYNAMIC     Gi1/9\n   1    54bf.64de.ad01    DYNAMIC     Gi1/12\n 101    2863.36a1.b2c3    DYNAMIC     Gi1/5\n 101    2863.36a1.b2d0    DYNAMIC     Gi1/5\n 101    2863.36a1.b2d1    DYNAMIC     Gi1/5\nTotal Mac Addresses for this criterion: 7\n\nCORE-SW01#show ip arp\nProtocol  Address          Age (min)  Hardware Addr   Type   Interface\nInternet  10.1.0.1                -   701f.5312.3440  ARPA   Vlan100\nInternet  10.1.0.10              12   001b.1baa.1010  ARPA   Vlan100\nInternet  10.1.0.50               3   001b.1baa.1050  ARPA   Vlan100\nInternet  10.1.3.5               41   0090.e8aa.3105  ARPA   Vlan103\nInternet  10.1.1.10               7   2863.36a1.b2c3  ARPA   Vlan101\nInternet  192.168.1.77            1   54bf.64de.ad01  ARPA   Vlan1\n";
 
+/* ---------- config viewer: digest only, held in memory, never saved ---------- */
+let CV=null,cvFilter='all';
+function mgmtPlane(text){const T=String(text||'').replace(/\r/g,'');const out={users:[],snmp:{v2:0,rw:0,def:0,v3:[]},logs:[],ntp:[],aaa:false,aaaLines:[],http:false,https:false,ssh:'',vty:[],gw:'',routes:[],stp:'',acls:[],domain:'',banner:false,dhcpSnoop:false,cdp:true};
+  for(const m of T.matchAll(/^username (\S+)(?: privilege (\d+))?(?: .*?(secret|password) (\d) )?/gm)){const t=m[4]||'';out.users.push({name:m[1],priv:m[2]||'1',kind:m[3]||'',type:t,ok:m[3]==='secret'&&/[589]/.test(t)})}
+  for(const m of T.matchAll(/^username (\S+) (?:privilege \d+ )?(password|secret) (?!\d )/gm)){if(!out.users.some(u=>u.name===m[1]))out.users.push({name:m[1],priv:'1',kind:m[2],type:'0',ok:false})}
+  for(const m of T.matchAll(/^snmp-server community (\S+)(?: view \S+)?\s*(RO|RW|ro|rw)?/gm)){out.snmp.v2++;if(/rw/i.test(m[2]||''))out.snmp.rw++;if(/^(public|private|cisco|community)$/i.test(m[1]))out.snmp.def++}
+  for(const m of T.matchAll(/^snmp-server group (\S+) v3 (\S+)/gm))out.snmp.v3.push(m[1]+' ('+m[2]+')');
+  for(const m of T.matchAll(/^logging (?:host )?(\d+\.\d+\.\d+\.\d+)/gm))out.logs.push(m[1]);
+  for(const m of T.matchAll(/^ntp server (?:vrf \S+ )?(\S+)/gm))out.ntp.push(m[1]);
+  out.aaa=/^aaa new-model/m.test(T);out.aaaLines=[...T.matchAll(/^aaa (authentication|authorization|accounting) (\S+) (\S+) (.+)$/gm)].map(m=>m[1]+' '+m[2]+': '+m[4]);
+  out.http=/^ip http server$/m.test(T);out.https=/^ip http secure-server/m.test(T);
+  out.ssh=(T.match(/^ip ssh version (\d)/m)||[])[1]||'';
+  const L=T.split('\n');let cur=null;
+  for(const x of L){if(/^line (vty|con|aux)/.test(x)){cur={line:x.slice(5).trim(),transport:'',login:'',acl:'',timeout:''};out.vty.push(cur);continue}
+    if(/^\S/.test(x)){cur=null;continue}if(!cur)continue;const y=x.trim();let m;
+    if((m=y.match(/^transport input (.+)/)))cur.transport=m[1];else if(y==='no login')cur.login='none';else if((m=y.match(/^login(?: (\S+))?/)))cur.login=m[1]||'line password';
+    else if((m=y.match(/^access-class (\S+) in/)))cur.acl=m[1];else if((m=y.match(/^exec-timeout (\d+)(?: (\d+))?/)))cur.timeout=m[1]==='0'&&(!m[2]||m[2]==='0')?'never':m[1]+' min'}
+  out.vty.forEach(v=>{if(/^vty/.test(v.line)&&!v.transport)v.transport='default (often all)'});
+  out.gw=(T.match(/^ip default-gateway (\S+)/m)||[])[1]||'';
+  out.routes=[...T.matchAll(/^ip route (\S+) (\S+) (\S+)/gm)].map(m=>m[1]+' '+m[2]+' → '+m[3]);
+  out.stp=(T.match(/^spanning-tree mode (\S+)/m)||[])[1]||'';
+  out.acls=[...new Set([...T.matchAll(/^ip access-list (?:standard|extended) (\S+)|^access-list (\d+) /gm)].map(m=>m[1]||m[2]))];
+  out.domain=(T.match(/^ip domain[- ]name (\S+)/m)||[])[1]||'';
+  out.banner=/^banner (login|motd)/m.test(T);out.dhcpSnoop=/^ip dhcp snooping$/m.test(T);out.cdp=!/^no cdp run/m.test(T);
+  return out}
+function cvLoad(text,file){const R=parseConfig(text);if(!R.src.length){toast('Nothing recognised. Expecting Cisco IOS / IE / Stratix output.');return}
+  CV={R,M:mgmtPlane(text),file,at:new Date()};cvFilter='all';render()}
+function renderCfgView(){const a=$('#app'),b=$('#bar');
+  b.innerHTML=CV?`<button class="btn" data-act="cvClear">Clear</button><button class="btn" data-act="cvSave">Save digest (.txt)</button>`:`<button class="btn" data-go="home">Back</button>`;
+  if(!CV){a.innerHTML=`<h1>Config viewer</h1><p class="sub">Load or paste a switch's <i>show running-config</i>, plus any of <i>show version</i>, <i>show interfaces status</i>, <i>show cdp/lldp neighbors detail</i>, <i>show mac address-table</i> and <i>show ip arp</i>. Cisco IOS, IE and Stratix.</p>
+    <div class="empty" style="text-align:left"><b>Read only, nothing kept.</b> The config is digested in this screen's memory only. It is not saved to the app, not added to any survey, and is wiped when you tap Clear or leave this screen. The app is blocked from making any outbound connection.</div>
+    <div class="row" style="margin:14px 0"><button class="btn pri" data-act="cvFile">Load file</button><button class="btn" data-act="cvSample">Try sample</button></div>
+    <label class="f" style="display:block"><textarea id="cvtxt" style="min-height:200px;font-family:ui-monospace,Menlo,monospace;font-size:13px" placeholder="…or paste show output here" autocapitalize="off" spellcheck="false"></textarea></label>
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="cvPaste">Digest pasted text</button></div>`;return}
+  const {R,M}=CV;const cnt=k=>R.findings.filter(f=>f.sev===k).length;
+  const ports=R.ports.filter(p=>cvFilter==='all'||(cvFilter==='up'&&p.status==='connected')||(cvFilter==='unused'&&p.status==='notconnect'&&!p.shut)||(cvFilter==='trunk'&&p.mode==='trunk')||(cvFilter==='shut'&&p.shut));
+  const vl=R.vlans.map(v=>({...v,n:R.ports.filter(p=>p.mode!=='trunk'&&p.vlan===v.id&&!p.shut).length,t:R.ports.filter(p=>p.mode==='trunk'&&!p.shut&&(!p.trunk||trunkHas(p.trunk,v.id))).length}));
+  const kv=(k,v,bad)=>`<tr><th>${esc(k)}</th><td${bad?' class="bad"':''}>${v}</td></tr>`;
+  a.innerHTML=`<h1>${esc(R.host||'Switch')}</h1><p class="sub">${esc([R.model&&'Cisco '+R.model,R.ver&&'IOS '+R.ver].filter(Boolean).join(' · '))}<br>Read from ${esc(CV.file)} · ${esc(R.src.join(', '))}</p>
+  <div class="cvstat">${[['Ports',R.ports.length],['Up',R.ports.filter(p=>p.status==='connected').length],['VLANs',R.vlans.length],['Trunks',R.ports.filter(p=>p.mode==='trunk').length],['Neighbours',R.cdp.length],['Hosts',(R.hosts||[]).length]].map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+  <h2>Findings <small class="sub">${R.findings.length}</small></h2>
+  <div class="row">${['Critical','High','Medium','Low'].filter(cnt).map(k=>`<span class="sev s${SEVN[k]}">${cnt(k)} ${k}</span>`).join('')||'<span class="sub">No configuration checks run (no running-config found).</span>'}</div>
+  <div class="cfgf" style="margin-top:10px">${R.findings.map(f=>`<div><span class="sev s${SEVN[f.sev]}">${esc(f.sev)}</span> <b>${esc(f.title)}</b>${f.detail?`<br><small>${esc(f.detail)}</small>`:''}</div>`).join('')}</div>
+  <h2>Device</h2><table class="kv">${kv('Hostname',esc(R.host||'–'))}${kv('Model',esc(R.model||'–'))}${kv('Software',esc(R.ver||'–'))}${R.image?kv('Image',esc(R.image)):''}${kv('Serial',esc(R.serial||'–'))}${kv('Base MAC',esc(R.mac||'–'))}
+   ${kv('Management IP',esc(R.mgmt.map(x=>x.ip+(x.mask?' / '+x.mask:'')+' ('+x.ifc+')').join(', ')||'–'))}${kv('Default gateway',esc(M.gw||'–'))}${M.routes.length?kv('Static routes',esc(M.routes.join('; '))):''}${kv('Domain',esc(M.domain||'–'))}${kv('Spanning tree',esc(M.stp||'default'))}</table>
+  <h2>Management access</h2><table class="kv">
+   ${M.vty.map(v=>kv('Line '+v.line,esc([v.transport&&'transport '+v.transport,'login '+(v.login||'none set'),v.acl?'ACL '+v.acl:'no ACL',v.timeout&&'timeout '+v.timeout].filter(Boolean).join(' · ')),/telnet|all|default/.test(v.transport)||v.login==='none'||(!v.acl&&/^vty/.test(v.line)))).join('')}
+   ${kv('SSH',esc(M.ssh?'version '+M.ssh:'version not forced'),!M.ssh)}${kv('Web management',esc([M.http?'HTTP on':'HTTP off',M.https?'HTTPS on':'HTTPS off'].join(', ')),M.http)}
+   ${kv('AAA',esc(M.aaa?(M.aaaLines.join('; ')||'enabled'):'not enabled'),!M.aaa)}
+   ${kv('Local users',M.users.length?M.users.map(u=>`${esc(u.name)} <small>priv ${esc(u.priv)}, ${esc(u.kind||'?')} type ${esc(u.type||'?')}</small>`).join('<br>'):'none',M.users.some(u=>!u.ok))}
+   ${kv('SNMP',esc([M.snmp.v2?M.snmp.v2+' v1/v2c communit'+(M.snmp.v2===1?'y':'ies')+(M.snmp.rw?' ('+M.snmp.rw+' read-write)':'')+(M.snmp.def?', '+M.snmp.def+' default':''):'no v1/v2c',M.snmp.v3.length?'v3: '+M.snmp.v3.join(', '):'no v3'].join(' · ')),M.snmp.v2>0)}
+   ${kv('Syslog',esc(M.logs.join(', ')||'none'),!M.logs.length)}${kv('NTP',esc(M.ntp.join(', ')||'none'),!M.ntp.length)}
+   ${kv('Other',esc([M.banner?'banner set':'no banner',M.dhcpSnoop?'DHCP snooping on':'no DHCP snooping',M.cdp?'CDP on':'CDP off',M.acls.length?'ACLs: '+M.acls.join(', '):'no ACLs'].join(' · ')))}</table>
+  <p class="sub">Passwords, hashes and community strings are never shown.</p>
+  ${vl.length?`<h2>VLANs</h2><div class="scroll"><table class="pt"><tr><th>VLAN</th><th>Name</th><th>Access ports</th><th>On trunks</th></tr>${vl.map(v=>`<tr><td>${esc(v.id)}</td><td>${esc(v.name)}</td><td>${v.n}</td><td>${v.t}</td></tr>`).join('')}</table></div>`:''}
+  <h2>Ports <small class="sub">${ports.length}</small></h2>
+  <div class="row cvf">${[['all','All'],['up','Up'],['unused','Unused, enabled'],['trunk','Trunks'],['shut','Shut down']].map(([k,l])=>`<button class="btn${cvFilter===k?' pri':''}" data-cvf="${k}">${l}</button>`).join('')}</div>
+  <div class="scroll"><table class="pt"><tr><th>Port</th><th>Description</th><th>Status</th><th>Mode</th><th>VLAN</th><th>IP</th><th>Neighbour</th><th>Hosts</th></tr>${ports.map(p=>{const hs=(R.hosts||[]).filter(h=>h.port===p.name);
+    return `<tr><td>${esc(p.name)}</td><td>${esc(p.desc)}</td><td class="${p.shut?'':p.status==='notconnect'?'warn':''}">${esc(p.shut?'shutdown':p.status||'–')}</td><td>${esc(p.mode||'not set')}</td><td>${esc(p.mode==='trunk'?(p.trunk||'all')+(p.native?' (native '+p.native+')':''):p.vlan||'1')}</td><td>${esc(p.pip||'')}</td><td>${esc(p.neighbor)}</td><td>${hs.length?esc(hs.length>2?hs.length+' MACs':hs.map(h=>macF(h.mac)+(h.ip?' '+h.ip:'')).join(', ')):''}</td></tr>`}).join('')||'<tr><td colspan="8">No ports match this filter.</td></tr>'}</table></div>
+  ${R.cdp.length?`<h2>Neighbours</h2><div class="scroll"><table class="pt"><tr><th>Local port</th><th>Neighbour</th><th>IP</th><th>Remote port</th><th>Platform</th><th>Via</th></tr>${R.cdp.map(n=>`<tr><td>${esc(n.local)}</td><td>${esc(n.name)}</td><td>${esc(n.ip)}</td><td>${esc(n.remote)}</td><td>${esc(n.plat)}</td><td>${esc(n.proto)}</td></tr>`).join('')}</table></div>`:''}
+  ${(R.hosts||[]).length?`<h2>Hosts (MAC / ARP)</h2><div class="scroll"><table class="pt"><tr><th>Port</th><th>VLAN</th><th>MAC</th><th>IP</th></tr>${R.hosts.map(h=>`<tr><td>${esc(h.port)}</td><td>${esc(h.vlan)}</td><td>${esc(macF(h.mac))}</td><td>${esc(h.ip||'')}</td></tr>`).join('')}</table></div>`:''}`;
+}
+function trunkHas(list,id){id=+id;return String(list).split(',').some(r=>{const [a,b]=r.trim().split('-').map(Number);return b?id>=a&&id<=b:id===a})}
+function cvText(){const {R,M}=CV;const L=[];const ln=(...x)=>L.push(x.join(''));
+  ln('SWITCH CONFIG DIGEST  ',R.host||'');ln('Generated ',new Date().toLocaleString(),' from ',CV.file,' (',R.src.join(', '),')');ln('');
+  ln('Model: ',R.model||'-','   Software: ',R.ver||'-','   Serial: ',R.serial||'-');ln('Management IP: ',R.mgmt.map(x=>x.ip+' ('+x.ifc+')').join(', ')||'-','   Gateway: ',M.gw||'-');ln('');
+  ln('FINDINGS (',R.findings.length,')');R.findings.forEach(f=>ln(' [',f.sev,'] ',f.title,f.detail?' - '+f.detail:''));ln('');
+  ln('MANAGEMENT ACCESS');M.vty.forEach(v=>ln(' line ',v.line,': transport ',v.transport||'-',', login ',v.login||'none',', ACL ',v.acl||'none',v.timeout?', timeout '+v.timeout:''));
+  ln(' SSH ',M.ssh||'not forced',' | HTTP ',M.http?'on':'off',' | HTTPS ',M.https?'on':'off',' | AAA ',M.aaa?'on':'off');
+  ln(' Users: ',M.users.map(u=>u.name+' (priv '+u.priv+', '+u.kind+' type '+u.type+')').join(', ')||'none');
+  ln(' SNMP v1/v2c communities: ',M.snmp.v2,' (',M.snmp.rw,' RW, ',M.snmp.def,' default) | v3: ',M.snmp.v3.join(', ')||'none');ln(' Syslog: ',M.logs.join(', ')||'none',' | NTP: ',M.ntp.join(', ')||'none');ln('');
+  if(R.vlans.length){ln('VLANS');R.vlans.forEach(v=>ln(' ',v.id.padEnd(6),v.name));ln('')}
+  ln('PORTS');R.ports.forEach(p=>ln(' ',p.name.padEnd(9),(p.shut?'shutdown':p.status||'-').padEnd(12),(p.mode||'not set').padEnd(9),(p.mode==='trunk'?(p.trunk||'all'):p.vlan||'1').padEnd(10),(p.pip||'').padEnd(16),p.desc,p.neighbor?' | nbr '+p.neighbor:''));ln('');
+  if(R.cdp.length){ln('NEIGHBOURS');R.cdp.forEach(n=>ln(' ',n.local.padEnd(9),n.name,' ',n.ip,' ',n.remote,' ',n.plat));ln('')}
+  ln('Passwords, hashes and community strings omitted.');return L.join('\r\n')}
+
 /* ---------- network diagram ---------- */
 const FCOL={'Control / I/O':'#1f5fbf','HMI / SCADA':'#0f8b8d','Engineering / programming':'#7b3fbf','Remote access':'#c62828','Historian / data':'#5b6166','Safety':'#e07b00','Monitoring':'#2f7d5b','Network uplink':'#111315','Time sync':'#a0782c','Other':'#8a8f94','':'#8a8f94'};
 const SEVC=['#6b7177','#2f7d5b','#b8860b','#d2691e','#c62828'];
@@ -728,6 +808,7 @@ $('#imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){const v=g.dataset.go;go(v==='home'?{t:'home'}:{t:'x',id:v});return}
+  const cvf=e.target.closest('[data-cvf]');if(cvf){cvFilter=cvf.dataset.cvf;render();return}
   const ph=e.target.closest('[data-ph]');if(ph){photoBox(ph.dataset.ph);return}
   const dv=e.target.closest('[data-dev]');if(dv){devBox(get(view.id),dv.dataset.dev);return}
   const b=e.target.closest('[data-act]');if(!b)return;const it=get(view.id);
@@ -749,6 +830,12 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
     case 'import':$('#imp').click();break;
     case 'export':exportZip(it);break;
     case 'demo':loadDemo();break;
+    case 'cfgview':CV=null;go({t:'cfgview'});break;
+    case 'cvSample':cvLoad(DEMO_CFG,'sample capture');break;
+    case 'cvPaste':{const t=$('#cvtxt')?.value||'';if(t.trim())cvLoad(t,'pasted text');break}
+    case 'cvFile':{const f=$('#cfgf');f.onchange=async()=>{const fs=[...f.files];f.value='';if(!fs.length)return;try{cvLoad((await Promise.all(fs.map(readText))).join('\n\n'),fs.map(x=>x.name).join(', '))}catch(err){toast('Could not read file')}};f.click();break}
+    case 'cvClear':CV=null;render();scrollTo(0,0);toast('Cleared');break;
+    case 'cvSave':if(CV)saveBlob(safe(CV.R.host||'switch')+'_config-digest.txt',new Blob([cvText()],{type:'text/plain'}),'text/plain');break;
     case 'diagram':dgSel=null;dgZ=0;go({t:'diagram',id:it.id});break;
     case 'dgIn':{const bx=$('#dg');bx?._setZ(dgZ*1.3);break}
     case 'dgOut':{const bx=$('#dg');bx?._setZ(dgZ/1.3);break}
